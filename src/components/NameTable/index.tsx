@@ -21,6 +21,8 @@ import { ITEMS_PER_PAGE } from "../../config/constants";
 interface NameTableProps {
   records: NameRecord[] | undefined | null;
   isLoading: boolean;
+  loadingLabels?: ReadonlySet<string>;
+  ownerLoadingLabels?: ReadonlySet<string>;
   sortConfig: SortConfig;
   onSort: (field: SortField) => void;
   filterConfig: FilterConfig;
@@ -88,16 +90,8 @@ const NameTableComponent = (props: NameTableProps) => {
 
   const displayRecords = usePrimaryNames(paginatedBasicRecords);
 
-  const isDataStale =
-    displayRecords &&
-    displayRecords.length > 0 &&
-    paginatedBasicRecords.length > 0 &&
-    displayRecords[0].label !== paginatedBasicRecords[0].label;
-
-  const isResolvingPage =
-    safeRecords.length > 0 && (!displayRecords || isDataStale);
-
-  const showSkeleton = props.isLoading || isResolvingPage;
+  // Once names are known, keep their rows visible during all background work.
+  const showSkeleton = props.isLoading && safeRecords.length === 0;
   const skeletonCount = props.skeletonRows || 8;
 
   const statusSet = new Set<string>();
@@ -151,6 +145,8 @@ const NameTableComponent = (props: NameTableProps) => {
                 <TableRow
                   key={r.namehash}
                   record={r}
+                  isLoading={props.loadingLabels?.has(r.label)}
+                  isOwnerLoading={props.ownerLoadingLabels?.has(r.label)}
                   index={i + (currentPage - 1) * pageSize}
                   now={now}
                   onDelete={props.onDelete}

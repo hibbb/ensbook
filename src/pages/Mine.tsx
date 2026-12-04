@@ -14,10 +14,11 @@ import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useMyCollectionSource } from "../hooks/useMyCollectionSource";
 import { parseAndClassifyInputs } from "../utils/parseInputs";
 import { fetchLabels } from "../services/graph/fetchLabels";
+import { ENS_LABELS_QUERY_VERSION } from "../config/constants";
 
 const useMyCollectionLabels = (source: string) => {
   return useQuery({
-    queryKey: ["my-collection-labels", source, "mainnet-v2-schema-2"],
+    queryKey: ["my-collection-labels", source, ENS_LABELS_QUERY_VERSION],
     queryFn: async ({ signal }) => {
       if (!source) return [];
       const classified = parseAndClassifyInputs(source);
@@ -48,6 +49,8 @@ export const Mine = () => {
   const {
     data: records,
     isLoading: isQuerying,
+    loadingLabels,
+    ownerLoadingLabels,
     isError: isQueryError,
     refetch,
   } = useNameRecords(labelsToQuery);
@@ -83,7 +86,7 @@ export const Mine = () => {
     );
   }
 
-  if (isError && !records) {
+  if (isError && !records.length) {
     return (
       <div className="p-20 text-center text-red-500">
         {t("mine.error")}{" "}
@@ -129,6 +132,8 @@ export const Mine = () => {
         }}
         records={records}
         isLoading={isLoading}
+        loadingLabels={loadingLabels}
+        ownerLoadingLabels={ownerLoadingLabels}
         viewStateKey="mine"
         showCollectionTags={true} // Mine 是杂烩，需要标记
         isOwnerColumnReadOnly={false}

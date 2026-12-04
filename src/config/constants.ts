@@ -24,6 +24,10 @@ export const GRAPHQL_CONFIG = {
   FETCH_LIMIT: 1000,
 };
 
+// Invalidate owner lists produced by the old Domain.isMigrated filter.
+export const ENS_LABELS_QUERY_VERSION = "mainnet-v2-holdings-3";
+export const ENS_RECORDS_QUERY_VERSION = "mainnet-v2-status-3";
+
 export const BATCH_CONFIG = {
   RPC_LOOKUP_SIZE: 50, // viem multicall 建议值
   RPC_DELAY_MS: 100, // 防止 429 的延迟

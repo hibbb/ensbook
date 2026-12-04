@@ -26,6 +26,8 @@ export interface NameRecord {
   v2State: "registered" | "reserved" | "absent" | "unknown";
   /** Source used for the current record. */
   dataSource: "graph" | "rpc" | "local";
+  /** Block shared by lifecycle and subsequent ownership reads. Decimal string. */
+  blockNumber?: string;
   tokenId?: string; // Current ENSv2 Registry NFT
   wrapped: boolean;
   owner: string | null;

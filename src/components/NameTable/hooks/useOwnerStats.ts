@@ -1,9 +1,9 @@
 // src/components/NameTable/hooks/useOwnerStats.ts
 
-import { useState, useMemo, useEffect } from "react";
+import { useMemo } from "react";
 import type { NameRecord } from "../../../types/ensNames";
 import { truncateAddress } from "../../../utils/format";
-import { fetchPrimaryNames } from "../../../utils/fetchPrimaryNames";
+import { useOwnerPrimaryNames } from "../../../hooks/usePrimaryNames";
 
 interface UseOwnerStatsProps {
   baseRecords: NameRecord[];
@@ -14,10 +14,6 @@ export const useOwnerStats = ({
   baseRecords,
   passOthers,
 }: UseOwnerStatsProps) => {
-  const [resolvedOwnerNames, setResolvedOwnerNames] = useState<
-    Record<string, string>
-  >({});
-
   // 1. 计算原始排序列表
   const rawSortedOwners = useMemo(() => {
     const ownerMap = new Map<
@@ -41,10 +37,6 @@ export const useOwnerStats = ({
           current.label = truncateAddress(r.owner);
         }
 
-        if (r.ownerPrimaryName) {
-          current.label = r.ownerPrimaryName;
-        }
-
         current.count += 1;
         ownerMap.set(key, current);
       });
@@ -64,41 +56,16 @@ export const useOwnerStats = ({
     };
   }, [baseRecords, passOthers]);
 
-  // 2. 异步解析副作用
-  useEffect(() => {
-    if (rawSortedOwners.list.length === 0) return;
-
-    const targetsToResolve = rawSortedOwners.list
-      .filter((o) => o.label.startsWith("0x") && !resolvedOwnerNames[o.address])
-      .map((o) => o.address);
-
-    if (targetsToResolve.length > 0) {
-      const timer = setTimeout(() => {
-        fetchPrimaryNames(targetsToResolve).then((newMap) => {
-          if (newMap.size > 0) {
-            setResolvedOwnerNames((prev) => {
-              const next = { ...prev };
-              let hasChange = false;
-              newMap.forEach((name, addr) => {
-                if (next[addr] !== name) {
-                  next[addr] = name;
-                  hasChange = true;
-                }
-              });
-              return hasChange ? next : prev;
-            });
-          }
-        });
-      }, 1500);
-
-      return () => clearTimeout(timer);
-    }
-  }, [rawSortedOwners.list, resolvedOwnerNames]);
+  const addresses = useMemo(
+    () => rawSortedOwners.list.map((owner) => owner.address),
+    [rawSortedOwners.list],
+  );
+  const resolvedOwnerNames = useOwnerPrimaryNames(addresses);
 
   // 3. 合并最终结果
   const ownerCounts = useMemo(() => {
     return rawSortedOwners.list.map((item) => {
-      const resolvedName = resolvedOwnerNames[item.address];
+      const resolvedName = resolvedOwnerNames.get(item.address);
       return {
         ...item,
         label: resolvedName || item.label,

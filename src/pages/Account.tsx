@@ -26,6 +26,7 @@ import { useNameRecords } from "../hooks/useEnsData";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { fetchLabels } from "../services/graph/fetchLabels";
 import { publicClient } from "../utils/client";
+import { ENS_LABELS_QUERY_VERSION } from "../config/constants";
 
 const useResolveInput = (input: string | undefined) => {
   return useQuery({
@@ -58,7 +59,7 @@ const useResolveInput = (input: string | undefined) => {
 
 const useAccountLabels = (address: Address | null | undefined) => {
   return useQuery({
-    queryKey: ["account-labels", address, "mainnet-v2-schema-2"],
+    queryKey: ["account-labels", address, ENS_LABELS_QUERY_VERSION],
     queryFn: async ({ signal }) => {
       if (!address) return [];
       return await fetchLabels(
@@ -102,6 +103,8 @@ export const Account = () => {
   const {
     data: records,
     isLoading: isQueryingRecords,
+    loadingLabels,
+    ownerLoadingLabels,
     isError: isRecordsError,
     refetch,
   } = useNameRecords(labelsToQuery);
@@ -141,7 +144,7 @@ export const Account = () => {
     }
   };
 
-  if (isError && !records) {
+  if (isError && !records.length) {
     return (
       <div className="p-20 text-center flex flex-col items-center gap-4 animate-in fade-in">
         <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center text-red-400">
@@ -261,6 +264,8 @@ export const Account = () => {
         }}
         records={records}
         isLoading={isLoading}
+        loadingLabels={loadingLabels}
+        ownerLoadingLabels={ownerLoadingLabels}
         // 建议使用统一的 key，这样所有账户页共享排序状态，体验更好
         viewStateKey="account-global"
         showCollectionTags={true}

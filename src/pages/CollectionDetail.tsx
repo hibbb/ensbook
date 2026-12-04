@@ -23,13 +23,15 @@ export const CollectionDetail = () => {
   const {
     data: records,
     isLoading,
+    loadingLabels,
+    ownerLoadingLabels,
     isError,
     refetch,
   } = useCollectionRecords(id || "");
 
   if (!collection)
     return <div className="p-20 text-center">{t("collection.not_found")}</div>;
-  if (isError && !records)
+  if (isError && !records.length)
     return (
       <div className="p-20 text-center text-red-500">
         {t("collection.load_fail")}{" "}
@@ -53,6 +55,8 @@ export const CollectionDetail = () => {
         onRetry={() => void refetch()}
         records={records}
         isLoading={isLoading}
+        loadingLabels={loadingLabels}
+        ownerLoadingLabels={ownerLoadingLabels}
         viewStateKey={`collection-${id}`}
         showCollectionTags={false} // 集合页不需要标记
         isOwnerColumnReadOnly={false}

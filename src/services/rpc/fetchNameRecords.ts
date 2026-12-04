@@ -1,4 +1,3 @@
-import { labelhash, namehash } from "viem/ens";
 import { zeroAddress } from "viem";
 import { publicClient } from "../../utils/client";
 import { MAINNET_CONTRACTS as contracts } from "../../config/contracts";
@@ -11,34 +10,22 @@ import {
   ensV2EthRegistryAbi,
 } from "../../abis";
 import { lifecycle, timestamp, V2_GRACE } from "../../utils/lifecycle";
+import { createNameRecord } from "../../utils/nameRecords";
 
 export async function fetchNameRecordsRPC(
   labels: string[],
 ): Promise<NameRecord[]> {
   const metadata = getFullUserData().metadata;
-  const records: NameRecord[] = labels.map((label) => ({
-    label,
-    namehash: namehash(label + ".eth"),
-    labelhash: labelhash(label),
-    length: label.length,
-    status: "Unknown",
-    registrationEligibility: "unknown",
-    protocol: "unknown",
-    v2State: "unknown",
-    v1WrapperState: "unknown",
-    dataSource: "rpc",
-    wrapped: false,
-    owner: null,
-    registeredTime: 0,
-    expiryTime: 0,
-    releaseTime: 0,
-    level: metadata[label]?.level || 0,
-    memo: metadata[label]?.memo || "",
-  }));
+  const records = labels.map((label) =>
+    createNameRecord(label, "rpc", metadata[label]),
+  );
   if (!records.length) return records;
   try {
-    // Pin all chunks to one block so migration or re-registration cannot mix owners and expiries.
+    // Keep lifecycle independent of optional ownership reads, at one block.
     const block = await publicClient.getBlock({ blockTag: "latest" });
+    records.forEach((record) => {
+      record.blockNumber = block.number.toString();
+    });
     const now = Number(block.timestamp);
     const calls = records.flatMap((r) => {
       const args = [BigInt(r.labelhash)] as const;
@@ -55,18 +42,6 @@ export async function fetchNameRecordsRPC(
           functionName: "nameExpires",
           args,
         },
-        {
-          address: contracts.ETH_REGISTRAR,
-          abi: ethRegistrarAbi,
-          functionName: "ownerOf",
-          args,
-        },
-        {
-          address: contracts.ENS_NAME_WRAPPER,
-          abi: ensNameWrapperAbi,
-          functionName: "ownerOf",
-          args: [BigInt(r.namehash)],
-        },
       ] as const;
     });
     const results = await publicClient.multicall({
@@ -75,13 +50,13 @@ export async function fetchNameRecordsRPC(
       allowFailure: true,
     });
     if (
-      results.every((result, i) => i % 4 !== 0 || result.status !== "success")
+      results.every((result, i) => i % 2 !== 0 || result.status !== "success")
     ) {
       throw new Error("ENS registry lookup failed");
     }
     records.forEach((r, i) => {
-      const [state, legacyExpiry, holder, wrappedHolder] = results
-        .slice(4 * i, 4 * i + 4)
+      const [state, legacyExpiry] = results
+        .slice(2 * i, 2 * i + 2)
         .map((result) => result.result);
       if (!state || typeof state !== "object" || !("latestOwner" in state))
         return;
@@ -131,20 +106,6 @@ export async function fetchNameRecordsRPC(
         r.expiryTime = v1Expiry;
         r.releaseTime = v1Expiry + GRACE_PERIOD_DURATION;
         r.status = lifecycle(v1Expiry, GRACE_PERIOD_DURATION, now);
-        if (
-          (r.status === "Active" || r.status === "Grace") &&
-          typeof holder === "string" &&
-          holder !== zeroAddress
-        ) {
-          r.wrapped =
-            holder.toLowerCase() === contracts.ENS_NAME_WRAPPER.toLowerCase();
-          r.v1WrapperState = r.wrapped ? "wrapped" : "unwrapped";
-          const owner = r.wrapped ? wrappedHolder : holder;
-          r.owner =
-            typeof owner === "string" && owner !== zeroAddress
-              ? owner.toLowerCase()
-              : null;
-        }
       } else if (
         !reserved &&
         state.expiry === 0n &&
@@ -159,4 +120,83 @@ export async function fetchNameRecordsRPC(
     throw new Error("ENS RPC name lookup failed");
   }
   return records;
+}
+
+export type NameOwnership = Pick<
+  NameRecord,
+  "label" | "blockNumber" | "owner" | "wrapped" | "v1WrapperState"
+>;
+
+export async function fetchNameOwnersRPC(
+  records: NameRecord[],
+): Promise<NameOwnership[]> {
+  const groups = new Map<string, NameRecord[]>();
+  for (const record of records) {
+    if (
+      record.protocol !== "v1" ||
+      !record.blockNumber ||
+      (record.status !== "Active" && record.status !== "Grace")
+    )
+      continue;
+    const group = groups.get(record.blockNumber) || [];
+    group.push(record);
+    groups.set(record.blockNumber, group);
+  }
+
+  const owners: NameOwnership[] = [];
+  try {
+    for (const [blockNumber, group] of groups) {
+      const results = await publicClient.multicall({
+        contracts: group.flatMap(
+          (record) =>
+            [
+              {
+                address: contracts.ETH_REGISTRAR,
+                abi: ethRegistrarAbi,
+                functionName: "ownerOf",
+                args: [BigInt(record.labelhash)],
+              },
+              {
+                address: contracts.ENS_NAME_WRAPPER,
+                abi: ensNameWrapperAbi,
+                functionName: "ownerOf",
+                args: [BigInt(record.namehash)],
+              },
+            ] as const,
+        ),
+        blockNumber: BigInt(blockNumber),
+        allowFailure: true,
+      });
+      if (results.every((result) => result.status === "failure")) {
+        throw new Error("ENS ownership reads failed");
+      }
+      group.forEach((record, index) => {
+        const holder = results[2 * index]?.result;
+        const wrappedHolder = results[2 * index + 1]?.result;
+        const ownership: NameOwnership = {
+          label: record.label,
+          blockNumber,
+          owner: null,
+          wrapped: false,
+          v1WrapperState: "unknown",
+        };
+        if (typeof holder === "string" && holder !== zeroAddress) {
+          ownership.wrapped =
+            holder.toLowerCase() === contracts.ENS_NAME_WRAPPER.toLowerCase();
+          ownership.v1WrapperState = ownership.wrapped
+            ? "wrapped"
+            : "unwrapped";
+          const owner = ownership.wrapped ? wrappedHolder : holder;
+          ownership.owner =
+            typeof owner === "string" && owner !== zeroAddress
+              ? owner.toLowerCase()
+              : null;
+        }
+        owners.push(ownership);
+      });
+    }
+  } catch {
+    throw new Error("ENS ownership lookup failed");
+  }
+  return owners;
 }

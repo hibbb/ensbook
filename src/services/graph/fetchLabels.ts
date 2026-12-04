@@ -13,7 +13,7 @@ const V2_ETH_REGISTRY = MAINNET_CONTRACTS.ENS_V2_ETH_REGISTRY.toLowerCase();
 interface DomainMetaResponse {
   domains: {
     id: string;
-    isMigrated?: boolean;
+    registryToken?: { id: string } | null;
     wrappedOwner?: { id: string };
     registrant?: { id: string };
     registration?: { expiryDate: string };
@@ -34,7 +34,7 @@ interface OwnerDomainsResponse {
     labelName: string | null;
     expiryDate?: string | null;
     registrant?: { id: string };
-    isMigrated: boolean;
+    registryToken?: { id: string } | null;
   }[];
   legacyDomains: {
     id: string;
@@ -44,7 +44,7 @@ interface OwnerDomainsResponse {
     registration?: {
       expiryDate: string;
     } | null;
-    isMigrated?: boolean;
+    registryToken?: { id: string } | null;
   }[];
 }
 
@@ -83,7 +83,9 @@ async function fetchDomainsByAddresses(
     addr.toLowerCase(),
   );
 
-  // 2. 更新 GraphQL 查询：请求 registration.expiryDate
+  // Domain.isMigrated marks migration from the old ENSv1 registry, not ENSv2.
+  // A current registryToken identifies the ENSv2 compatibility projection;
+  // enumerate those names from native slots instead of treating them as V1.
   const labelsQuery: GraphQLQueryCode = {
     str: `query getLabelsByOwners($owners: [String!]!, $ethParent: String!, $registry: Bytes!, $v2Cursor: Bytes!, $wrappedCursor: ID!, $legacyCursor: ID!) {
       ensv2NameSlots(
@@ -103,6 +105,7 @@ async function fetchDomainsByAddresses(
           wrappedOwner_in: $owners,
           parent: $ethParent,
           labelName_not: null,
+          registryToken: null,
         }
         orderBy: id, orderDirection: asc
       ) {
@@ -110,7 +113,7 @@ async function fetchDomainsByAddresses(
         labelName
         expiryDate
         registrant { id }
-        isMigrated
+        registryToken { id }
       }
 
       legacyDomains: domains(
@@ -120,13 +123,14 @@ async function fetchDomainsByAddresses(
           registrant_in: $owners,
           parent: $ethParent,
           labelName_not: null,
-          isMigrated: false
+          registryToken: null
         }
         orderBy: id, orderDirection: asc
       ) {
         id
         labelName
         expiryDate
+        registryToken { id }
         registration {
           expiryDate
         }
@@ -183,7 +187,7 @@ async function fetchDomainsByAddresses(
       if (d.registrant?.id.toLowerCase() !== NAME_WRAPPER_ADDRESS) {
         return false;
       }
-      if (d.isMigrated) return false;
+      if (d.registryToken) return false;
       return isWrappedNotExpired(d.expiryDate);
     })
     .map((d) => d.labelName as string);
@@ -201,6 +205,7 @@ async function fetchDomainsByAddresses(
   const validLegacy = labelsData.legacyDomains
     .filter((d) => {
       if (typeof d.labelName !== "string") return false;
+      if (d.registryToken) return false;
 
       if (d.registration)
         return ["Active", "Grace"].includes(
@@ -234,7 +239,7 @@ async function fetchLabelsFromSameOwners(
   const metaQuery: GraphQLQueryCode = {
     str: `query getOwners($ids: [ID!]!, $labels: [String!]!, $registry: Bytes!) {
       domains(where: { id_in: $ids }) {
-        isMigrated
+        registryToken { id }
         registration { expiryDate }
         wrappedOwner { id }
         registrant { id }
@@ -260,7 +265,7 @@ async function fetchLabelsFromSameOwners(
   const ownerAddresses = new Set<string>();
   metaData.domains.forEach((d) => {
     if (
-      d.isMigrated ||
+      d.registryToken ||
       !["Active", "Grace"].includes(
         lifecycle(timestamp(d.registration?.expiryDate)),
       )

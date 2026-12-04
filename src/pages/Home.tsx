@@ -1,9 +1,8 @@
 // src/pages/Home.tsx
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useCallback } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import { namehash, labelhash } from "viem";
 
 // Components
 import { HomeSearchSection } from "./Home/HomeSearchSection";
@@ -39,40 +38,13 @@ export const Home = () => {
   const [isHelpOpen, setIsHelpOpen] = useState(false);
 
   const {
-    data: fetchedRecords,
+    data: mergedRecords,
     isLoading: isLoadingRecords,
-    isPlaceholderData,
+    loadingLabels,
+    ownerLoadingLabels,
     isError: queryFailed,
     refetch,
   } = useNameRecords(resolvedLabels);
-
-  // 乐观 UI 数据合并
-  const mergedRecords = useMemo(() => {
-    const recordMap = new Map(fetchedRecords?.map((r) => [r.label, r]));
-    return resolvedLabels.map((label) => {
-      const remote = recordMap.get(label);
-      if (remote) return remote;
-      return {
-        label,
-        namehash: namehash(`${label}.eth`),
-        labelhash: labelhash(label),
-        length: label.length,
-        status: "Unknown",
-        registrationEligibility: "unknown",
-        protocol: "unknown",
-        v1WrapperState: "unknown",
-        v2State: "unknown",
-        dataSource: "local",
-        owner: null,
-        wrapped: false,
-        registeredTime: 0,
-        expiryTime: 0,
-        releaseTime: 0,
-        level: 0,
-        memo: "",
-      } as NameRecord;
-    });
-  }, [resolvedLabels, fetchedRecords]);
 
   const hasContent = resolvedLabels.length > 0;
 
@@ -187,7 +159,9 @@ export const Home = () => {
             queryFailed={queryFailed}
             onRetry={() => void refetch()}
             records={mergedRecords}
-            isLoading={isResolving || isLoadingRecords || isPlaceholderData}
+            isLoading={isLoadingRecords}
+            loadingLabels={loadingLabels}
+            ownerLoadingLabels={ownerLoadingLabels}
             viewStateKey="home"
             showCollectionTags={true}
             isOwnerColumnReadOnly={false}

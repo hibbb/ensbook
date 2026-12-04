@@ -21,6 +21,8 @@ interface NameListViewProps {
   // 1. 数据源
   records: NameRecord[] | undefined;
   isLoading: boolean;
+  loadingLabels?: ReadonlySet<string>;
+  ownerLoadingLabels?: ReadonlySet<string>;
   queryFailed?: boolean;
   onRetry?: () => void;
 
@@ -40,6 +42,8 @@ interface NameListViewProps {
 export const NameListView = ({
   records,
   isLoading,
+  loadingLabels,
+  ownerLoadingLabels,
   queryFailed = false,
   onRetry,
   viewStateKey,
@@ -100,6 +104,8 @@ export const NameListView = ({
         // 数据与加载状态
         records={tableView.processedRecords}
         isLoading={isLoading}
+        loadingLabels={loadingLabels}
+        ownerLoadingLabels={ownerLoadingLabels}
         // 视图状态
         sortConfig={tableView.sortConfig}
         onSort={tableView.handleSort}
