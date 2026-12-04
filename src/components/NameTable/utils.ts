@@ -19,7 +19,7 @@ export const processNameRecords = (
       if (!filterConfig.ownerList.includes(r.owner.toLowerCase())) return false;
     }
 
-    // ... 后续逻辑保持不变 (status, action, memo, length, wrapped, level)
+    // ... 后续逻辑保持不变 (status, action, memo, length, protocol, level)
     if (
       filterConfig.statusList.length > 0 &&
       !filterConfig.statusList.includes(r.status)
@@ -52,18 +52,11 @@ export const processNameRecords = (
       return false;
     }
 
-    if (filterConfig.wrappedType !== "all") {
-      if (
-        filterConfig.wrappedType === "wrapped" &&
-        r.v1WrapperState !== "wrapped"
-      )
-        return false;
-      if (
-        filterConfig.wrappedType === "unwrapped" &&
-        r.v1WrapperState !== "unwrapped"
-      )
-        return false;
-    }
+    if (
+      filterConfig.protocolType !== "all" &&
+      r.protocol !== filterConfig.protocolType
+    )
+      return false;
 
     if (
       filterConfig.levelList.length > 0 &&
@@ -137,9 +130,13 @@ export function restoreFilterConfig(
       value?.actionType === "register" || value?.actionType === "renew"
         ? value.actionType
         : "all",
-    wrappedType:
-      value?.wrappedType === "wrapped" || value?.wrappedType === "unwrapped"
-        ? value.wrappedType
+    // Legacy wrappedType is deliberately ignored: wrapper state cannot be
+    // translated into a protocol version without changing the filter meaning.
+    protocolType:
+      value?.protocolType === "v1" ||
+      value?.protocolType === "v2" ||
+      value?.protocolType === "unknown"
+        ? value.protocolType
         : "all",
   };
 }

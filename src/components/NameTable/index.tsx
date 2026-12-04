@@ -39,6 +39,7 @@ interface NameTableProps {
     lengthCounts: Record<number, number>;
     availableLengths: number[];
     wrappedCounts: { all: number; wrapped: number; unwrapped: number };
+    protocolCounts: Record<FilterConfig["protocolType"], number>;
     memosCount?: number;
     memoTotal?: number;
   };

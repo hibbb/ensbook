@@ -17,7 +17,7 @@ export const DEFAULT_FILTER: FilterConfig = {
   memoFilter: "all",
   actionType: "all",
   lengthList: [],
-  wrappedType: "all",
+  protocolType: "all",
   levelList: [],
   ownerList: [],
 };
@@ -107,7 +107,7 @@ export const useNameTableView = (
     const isFilterDirty =
       filterConfig.memoFilter !== DEFAULT_FILTER.memoFilter ||
       filterConfig.actionType !== DEFAULT_FILTER.actionType ||
-      filterConfig.wrappedType !== DEFAULT_FILTER.wrappedType ||
+      filterConfig.protocolType !== DEFAULT_FILTER.protocolType ||
       (filterConfig.statusList?.length || 0) > 0 ||
       (filterConfig.lengthList?.length || 0) > 0 ||
       (filterConfig.levelList?.length || 0) > 0 ||
@@ -129,7 +129,7 @@ export const useNameTableView = (
         statusList,
         actionType,
         lengthList,
-        wrappedType,
+        protocolType,
         memoFilter,
         levelList,
         ownerList,
@@ -155,12 +155,12 @@ export const useNameTableView = (
       )
         return false;
 
-      if (!exclude.includes("wrapped")) {
-        if (wrappedType === "wrapped" && r.v1WrapperState !== "wrapped")
-          return false;
-        if (wrappedType === "unwrapped" && r.v1WrapperState !== "unwrapped")
-          return false;
-      }
+      if (
+        !exclude.includes("protocol") &&
+        protocolType !== "all" &&
+        r.protocol !== protocolType
+      )
+        return false;
 
       if (!exclude.includes("memo")) {
         const hasMemo = !!r.memo && r.memo.trim().length > 0;

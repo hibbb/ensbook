@@ -53,6 +53,17 @@ export const useTableStats = ({
       ).length,
     };
 
+    const recordsForProtocol = baseRecords.filter((r) =>
+      passOthers(r, ["protocol"]),
+    );
+    const protocolCounts = {
+      all: recordsForProtocol.length,
+      v1: recordsForProtocol.filter((r) => r.protocol === "v1").length,
+      v2: recordsForProtocol.filter((r) => r.protocol === "v2").length,
+      unknown: recordsForProtocol.filter((r) => r.protocol === "unknown")
+        .length,
+    };
+
     const recordsForMemoStats = baseRecords.filter((r) =>
       passOthers(r, ["memo"]),
     );
@@ -76,6 +87,7 @@ export const useTableStats = ({
         lengthCounts,
         availableLengths: Array.from(availableLengths).sort((a, b) => a - b),
         wrappedCounts,
+        protocolCounts,
         memosCount,
         memoTotal,
       },

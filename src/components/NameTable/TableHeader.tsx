@@ -30,6 +30,7 @@ interface TableHeaderProps {
     lengthCounts: Record<number, number>;
     availableLengths: number[];
     wrappedCounts: { all: number; wrapped: number; unwrapped: number };
+    protocolCounts: Record<FilterConfig["protocolType"], number>;
     memosCount?: number;
     memoTotal?: number;
   };
@@ -58,6 +59,7 @@ export const TableHeader = ({
     lengthCounts: {},
     availableLengths: [],
     wrappedCounts: { all: 0, wrapped: 0, unwrapped: 0 },
+    protocolCounts: { all: 0, v1: 0, v2: 0, unknown: 0 },
     memosCount: 0,
     memoTotal: 0,
   },
