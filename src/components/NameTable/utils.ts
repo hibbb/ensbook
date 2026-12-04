@@ -99,6 +99,11 @@ export const processNameRecords = (
   };
 
   return [...filtered].sort((a, b) => {
+    if (field === "status" || field === "registered") {
+      const missingA = !getSortValue(a);
+      const missingB = !getSortValue(b);
+      if (missingA !== missingB) return missingA ? 1 : -1;
+    }
     const valA = getSortValue(a);
     const valB = getSortValue(b);
 
@@ -107,3 +112,34 @@ export const processNameRecords = (
     return 0;
   });
 };
+
+export function restoreFilterConfig(
+  value?: Partial<FilterConfig>,
+): FilterConfig {
+  const strings = (v: unknown): string[] =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  const numbers = (v: unknown): number[] =>
+    Array.isArray(v)
+      ? v.filter(
+          (x): x is number => typeof x === "number" && Number.isFinite(x),
+        )
+      : [];
+  return {
+    statusList: strings(value?.statusList),
+    ownerList: strings(value?.ownerList).map((x) => x.toLowerCase()),
+    lengthList: numbers(value?.lengthList),
+    levelList: numbers(value?.levelList),
+    memoFilter:
+      value?.memoFilter === "with_memo" || value?.memoFilter === "no_memo"
+        ? value.memoFilter
+        : "all",
+    actionType:
+      value?.actionType === "register" || value?.actionType === "renew"
+        ? value.actionType
+        : "all",
+    wrappedType:
+      value?.wrappedType === "wrapped" || value?.wrappedType === "unwrapped"
+        ? value.wrappedType
+        : "all",
+  };
+}

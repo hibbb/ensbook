@@ -6,7 +6,6 @@ import {
   faXmark,
   faDatabase,
   faGlobe,
-  faClock,
   faPalette,
   faCircleInfo,
   faFeatherPointed,
@@ -25,13 +24,7 @@ interface SettingsModalProps {
   onClose: () => void;
 }
 
-type SettingsTab =
-  | "general"
-  | "language"
-  | "registration"
-  | "data"
-  | "about"
-  | "my-collection";
+type SettingsTab = "general" | "language" | "data" | "about" | "my-collection";
 
 interface SidebarItemProps {
   icon: IconDefinition;
@@ -140,13 +133,6 @@ export const SettingsModal = ({ isOpen, onClose }: SettingsModalProps) => {
                 onClick={() => setActiveTab("language")}
               />
 
-              <SidebarItem
-                icon={faClock}
-                label={t("settings.sidebar.registration")}
-                active={activeTab === "registration"}
-                disabled
-                badge={t("settings.badge.soon")}
-              />
               <SidebarItem
                 icon={faPalette}
                 label={t("settings.sidebar.appearance")}

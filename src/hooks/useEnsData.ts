@@ -25,12 +25,16 @@ function normalizeLabels(labels: string[]) {
   );
 }
 
-async function loadRecords(input: string[]) {
+async function loadRecords(input: string[], signal: AbortSignal) {
   const labels = normalizeLabels(input);
   const [records, history] = await Promise.all([
     fetchNameRecordsRPC(labels),
-    fetchNameHistory(labels, AbortSignal.timeout(5000)),
+    fetchNameHistory(
+      labels,
+      AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+    ),
   ]);
+  signal.throwIfAborted();
   return records.map((record) => {
     const indexed = history.get(record.label);
     if (!indexed) return record;
@@ -61,8 +65,9 @@ async function loadRecords(input: string[]) {
 
 export function useNameRecords(labels: string[]) {
   return useQuery({
-    queryKey: ["name-records", labels],
-    queryFn: () => loadRecords(labels),
+    queryKey: ["name-records", labels, "mainnet-v2-schema-2"],
+    queryFn: ({ signal }) => loadRecords(labels, signal),
+    retry: 1,
     enabled: labels.length > 0,
     staleTime: 1000 * 30,
     refetchInterval: 1000 * 30,
@@ -89,8 +94,13 @@ export function useCollectionRecords(collectionId: string) {
   const labels = collection?.labels || [];
 
   return useQuery({
-    queryKey: ["collection-records", collectionId, labels.length],
-    queryFn: () => loadRecords(labels),
+    queryKey: [
+      "collection-records",
+      collectionId,
+      labels,
+      "mainnet-v2-schema-2",
+    ],
+    queryFn: ({ signal }) => loadRecords(labels, signal),
     enabled: !!collection && labels.length > 0,
     staleTime: 1000 * 30,
     refetchInterval: 1000 * 30,
@@ -105,8 +115,8 @@ export function useEnsLabels(classifiedInputs: ClassifiedInputs) {
     classifiedInputs.ethAddresses.length > 0;
 
   return useQuery({
-    queryKey: ["ens-labels", classifiedInputs],
-    queryFn: () => fetchLabels(classifiedInputs),
+    queryKey: ["ens-labels", classifiedInputs, "mainnet-v2-schema-2"],
+    queryFn: ({ signal }) => fetchLabels(classifiedInputs, signal),
     enabled: hasInputs,
     staleTime: 1000 * 30,
     refetchInterval: 1000 * 30,

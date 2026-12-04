@@ -23,18 +23,21 @@ interface DomainMetaResponse {
 // 1. 更新接口定义：增加 registration 字段
 interface OwnerDomainsResponse {
   ensv2NameSlots: {
+    id: string;
     label: string | null;
     status: "AVAILABLE" | "RESERVED" | "REGISTERED";
     owner?: { id: string } | null;
     expiryDate?: string | null;
   }[];
   wrappedDomains: {
+    id: string;
     labelName: string | null;
     expiryDate?: string | null;
     registrant?: { id: string };
     isMigrated: boolean;
   }[];
   legacyDomains: {
+    id: string;
     labelName: string | null;
     expiryDate?: string | null;
     // 新增嵌套对象
@@ -47,14 +50,15 @@ interface OwnerDomainsResponse {
 
 export async function fetchLabels(
   classified: ClassifiedInputs,
+  signal?: AbortSignal,
 ): Promise<string[]> {
   if (!classified) return [];
 
   const { sameOwners, pureLabels, ethAddresses } = classified;
 
   const [fetchedFromSame, fetchedFromAddr] = await Promise.all([
-    fetchLabelsFromSameOwners(sameOwners),
-    fetchDomainsByAddresses(new Set(ethAddresses)),
+    fetchLabelsFromSameOwners(sameOwners, signal),
+    fetchDomainsByAddresses(new Set(ethAddresses), signal),
   ]);
 
   const finalLabels = new Set([
@@ -71,6 +75,7 @@ export async function fetchLabels(
  */
 async function fetchDomainsByAddresses(
   addresses: Set<string>,
+  signal?: AbortSignal,
 ): Promise<string[]> {
   if (addresses.size === 0) return [];
 
@@ -80,11 +85,12 @@ async function fetchDomainsByAddresses(
 
   // 2. 更新 GraphQL 查询：请求 registration.expiryDate
   const labelsQuery: GraphQLQueryCode = {
-    str: `query getLabelsByOwners($owners: [String!]!, $ethParent: String!, $registry: Bytes!) {
+    str: `query getLabelsByOwners($owners: [String!]!, $ethParent: String!, $registry: Bytes!, $v2Cursor: Bytes!, $wrappedCursor: ID!, $legacyCursor: ID!) {
       ensv2NameSlots(
         first: ${GRAPHQL_CONFIG.FETCH_LIMIT},
-        where: { registry: $registry, owner_in: $owners, status: REGISTERED }
+        where: { registry: $registry, owner_in: $owners, status: REGISTERED, id_gt: $v2Cursor }, orderBy: id, orderDirection: asc
       ) {
+        id
         label
         status
         owner { id }
@@ -93,11 +99,14 @@ async function fetchDomainsByAddresses(
       wrappedDomains: domains(
         first: ${GRAPHQL_CONFIG.FETCH_LIMIT},
         where: {
+          id_gt: $wrappedCursor,
           wrappedOwner_in: $owners,
           parent: $ethParent,
           labelName_not: null,
         }
+        orderBy: id, orderDirection: asc
       ) {
+        id
         labelName
         expiryDate
         registrant { id }
@@ -107,12 +116,15 @@ async function fetchDomainsByAddresses(
       legacyDomains: domains(
         first: ${GRAPHQL_CONFIG.FETCH_LIMIT},
         where: {
+          id_gt: $legacyCursor,
           registrant_in: $owners,
           parent: $ethParent,
           labelName_not: null,
           isMigrated: false
         }
+        orderBy: id, orderDirection: asc
       ) {
+        id
         labelName
         expiryDate
         registration {
@@ -124,10 +136,40 @@ async function fetchDomainsByAddresses(
       owners: lowerCaseOwners,
       ethParent: ETH_PARENT_HASH,
       registry: V2_ETH_REGISTRY,
+      v2Cursor: "0x",
+      wrappedCursor: "",
+      legacyCursor: "",
     },
   };
 
-  const labelsData = (await queryData(labelsQuery)) as OwnerDomainsResponse;
+  const labelsData: OwnerDomainsResponse = {
+    ensv2NameSlots: [],
+    wrappedDomains: [],
+    legacyDomains: [],
+  };
+  let hasMore = true;
+  while (hasMore) {
+    signal?.throwIfAborted();
+    const page = (await queryData(labelsQuery, signal)) as OwnerDomainsResponse;
+    labelsData.ensv2NameSlots.push(...page.ensv2NameSlots);
+    labelsData.wrappedDomains.push(...page.wrappedDomains);
+    labelsData.legacyDomains.push(...page.legacyDomains);
+    hasMore = false;
+    for (const [key, cursor] of [
+      ["ensv2NameSlots", "v2Cursor"],
+      ["wrappedDomains", "wrappedCursor"],
+      ["legacyDomains", "legacyCursor"],
+    ] as const) {
+      const rows = page[key];
+      if (rows.length === 0) continue;
+      const last = rows[rows.length - 1].id;
+      if (!last || last <= String(labelsQuery.vars[cursor]))
+        throw new Error("ENS pagination did not advance");
+      labelsQuery.vars[cursor] = last;
+      // Each root has an independent cursor, including pages that finish early.
+      if (rows.length === GRAPHQL_CONFIG.FETCH_LIMIT) hasMore = true;
+    }
+  }
   const now = Math.floor(Date.now() / 1000);
 
   // Wrapped 域名的判断逻辑保持不变 (NameWrapper 的 expiryDate 通常比较可靠)
@@ -171,7 +213,10 @@ async function fetchDomainsByAddresses(
   return [...v2Labels, ...validWrapped, ...validLegacy];
 }
 
-async function fetchLabelsFromSameOwners(names: string[]): Promise<string[]> {
+async function fetchLabelsFromSameOwners(
+  names: string[],
+  signal?: AbortSignal,
+): Promise<string[]> {
   if (names.length === 0) return [];
   const normalizedNames = names.flatMap((raw) => {
     try {
@@ -202,7 +247,10 @@ async function fetchLabelsFromSameOwners(names: string[]): Promise<string[]> {
     }`,
     vars: { ids: domainIDs, labels, registry: V2_ETH_REGISTRY },
   };
-  const metaData = (await queryData(metaQuery)) as DomainMetaResponse & {
+  const metaData = (await queryData(
+    metaQuery,
+    signal,
+  )) as DomainMetaResponse & {
     ensv2NameSlots: {
       label: string;
       owner?: { id: string } | null;
@@ -229,7 +277,7 @@ async function fetchLabelsFromSameOwners(names: string[]): Promise<string[]> {
       ownerAddresses.add(slot.owner.id);
     }
   });
-  return fetchDomainsByAddresses(ownerAddresses);
+  return fetchDomainsByAddresses(ownerAddresses, signal);
 }
 
 function isWithinV2RenewalWindow(expiryDate?: string | null): boolean {

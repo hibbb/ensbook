@@ -1,3 +1,4 @@
+import { timestamp } from "./lifecycle";
 // src/utils/calendar.ts
 
 import i18n from "../i18n/config";
@@ -15,6 +16,7 @@ export const generateICS = (
   expiryTimestamp: number,
   reminders: number[] = [30, 7],
 ): string => {
+  if (!timestamp(expiryTimestamp)) throw new Error("Invalid reminder expiry");
   const expiryDate = new Date(expiryTimestamp * 1000);
   const now = new Date();
   const uid = `${name}-${now.getTime()}@ensbook.xyz`;
@@ -71,6 +73,7 @@ export const generateGoogleCalendarUrl = (
   name: string,
   expiryTimestamp: number,
 ): string => {
+  if (!timestamp(expiryTimestamp)) throw new Error("Invalid reminder expiry");
   const expiryDate = new Date(expiryTimestamp * 1000);
   const start = formatDateToICS(expiryDate);
   const end = formatDateToICS(new Date(expiryTimestamp * 1000 + 3600 * 1000));
@@ -92,9 +95,11 @@ export const generateGoogleCalendarUrl = (
 export const downloadICS = (content: string, filename: string) => {
   const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(blob);
+  link.href = url;
   link.download = filename;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 };

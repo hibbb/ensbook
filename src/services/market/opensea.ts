@@ -80,7 +80,10 @@ async function fetchBestPrice(
   const url = `${OPENSEA_API_BASE_URL}/${side}/collection/ens/nfts/${tokenId}/best`;
 
   try {
-    const res = await fetch(url, { headers: getHeaders() });
+    const res = await fetch(url, {
+      headers: getHeaders(),
+      signal: AbortSignal.timeout(8000),
+    });
 
     if (!res.ok) {
       // 静默处理 404 和 429，保持控制台干净
@@ -95,14 +98,20 @@ async function fetchBestPrice(
     const currency =
       priceObj.currency || (side === "listings" ? "ETH" : "WETH");
 
-    if (!ALLOWED_CURRENCIES.includes(currency.toUpperCase())) {
+    if (
+      typeof currency !== "string" ||
+      !ALLOWED_CURRENCIES.includes(currency.toUpperCase())
+    ) {
       return null;
     }
 
     const decimals = priceObj.decimals ?? 18;
+    if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36)
+      return null;
     const value = priceObj.value;
     const amount = parseFloat(formatUnits(BigInt(value), decimals));
 
+    if (!Number.isFinite(amount) || amount <= 0) return null;
     return {
       amount,
       currency: currency.toUpperCase(),

@@ -20,14 +20,22 @@ export const CollectionDetail = () => {
 
   useDocumentTitle(collection ? t(collection.displayName) : undefined);
 
-  const { data: records, isLoading, isError } = useCollectionRecords(id || "");
+  const {
+    data: records,
+    isLoading,
+    isError,
+    refetch,
+  } = useCollectionRecords(id || "");
 
   if (!collection)
     return <div className="p-20 text-center">{t("collection.not_found")}</div>;
-  if (isError)
+  if (isError && !records)
     return (
       <div className="p-20 text-center text-red-500">
-        {t("collection.load_fail")}
+        {t("collection.load_fail")}{" "}
+        <button className="text-link" onClick={() => void refetch()}>
+          {t("common.retry")}
+        </button>
       </div>
     );
 
@@ -41,6 +49,8 @@ export const CollectionDetail = () => {
       </header>
 
       <NameListView
+        queryFailed={isError}
+        onRetry={() => void refetch()}
         records={records}
         isLoading={isLoading}
         viewStateKey={`collection-${id}`}

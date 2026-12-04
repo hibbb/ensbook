@@ -8,7 +8,6 @@ import { ETHERSCAN_BASE_URL, OPENSEA_WEB_BASE_URL } from "../config/env";
 import web3bioIcon from "../assets/lookups/web3bio-dark.svg";
 import etherscanIcon from "../assets/lookups/etherscan-dark.svg";
 import openseaIcon from "../assets/lookups/opensea-dark.svg";
-import envisionIcon from "../assets/lookups/vision-light.svg";
 import grailsIcon from "../assets/lookups/grails-light.png";
 import limoIcon from "../assets/lookups/limo-dark.svg";
 import dnsIcon from "../assets/lookups/dnssearch-dark.svg";
@@ -55,13 +54,6 @@ export const LOOKUP_LINKS: LookupItem[] = [
         ? `${OPENSEA_WEB_BASE_URL}/assets/ethereum/${asset.contract}/${asset.tokenId}`
         : "";
     },
-  },
-  {
-    key: "ENSVision",
-    getLabel: (r, t) => t("lookup.vision", { label: r.label }),
-    icon: envisionIcon,
-    shouldShow: (r) => !ensUtils.isAvailable(r.status),
-    getLink: (r) => `https://ensvision.com/name/${r.label}.eth`,
   },
   {
     key: "Grails",

@@ -20,6 +20,7 @@ function getApolloClient(): ApolloClient {
     apolloClientInstance = new ApolloClient({
       link: new HttpLink({ uri: SUBGRAPH_URL }),
       cache: new InMemoryCache(),
+      queryDeduplication: false,
       defaultOptions: {
         query: { fetchPolicy: "network-only" },
         watchQuery: { fetchPolicy: "network-only" },
@@ -40,7 +41,13 @@ export async function queryData(
     const queryResult = await client.query({
       query: queryDocument,
       variables: queryCode.vars,
-      context: { fetchOptions: { signal } },
+      context: {
+        fetchOptions: {
+          signal: signal
+            ? AbortSignal.any([signal, AbortSignal.timeout(10000)])
+            : AbortSignal.timeout(10000),
+        },
+      },
     });
     return queryResult.data;
   } catch (error) {
@@ -51,6 +58,7 @@ export async function queryData(
         queryCode.str.match(/(?:query|mutation)\s+(\w+)/)?.[1] || "anonymous",
       errorType: error instanceof Error ? error.name : "UnknownError",
     });
+    if (signal?.aborted) signal.throwIfAborted();
     throw new Error("ENS subgraph lookup failed");
   }
 }

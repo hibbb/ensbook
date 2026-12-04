@@ -17,11 +17,11 @@ import { fetchLabels } from "../services/graph/fetchLabels";
 
 const useMyCollectionLabels = (source: string) => {
   return useQuery({
-    queryKey: ["my-collection-labels", source],
-    queryFn: async () => {
+    queryKey: ["my-collection-labels", source, "mainnet-v2-schema-2"],
+    queryFn: async ({ signal }) => {
       if (!source) return [];
       const classified = parseAndClassifyInputs(source);
-      return await fetchLabels(classified);
+      return await fetchLabels(classified, signal);
     },
     enabled: !!source,
     staleTime: 1000 * 60 * 10,
@@ -40,6 +40,7 @@ export const Mine = () => {
     data: labels,
     isLoading: isResolving,
     isError: isResolveError,
+    refetch: refetchLabels,
   } = useMyCollectionLabels(source);
 
   const labelsToQuery = isResolving ? [] : labels || [];
@@ -48,6 +49,7 @@ export const Mine = () => {
     data: records,
     isLoading: isQuerying,
     isError: isQueryError,
+    refetch,
   } = useNameRecords(labelsToQuery);
 
   const isLoading = isResolving || isQuerying;
@@ -81,9 +83,20 @@ export const Mine = () => {
     );
   }
 
-  if (isError) {
+  if (isError && !records) {
     return (
-      <div className="p-20 text-center text-red-500">{t("mine.error")}</div>
+      <div className="p-20 text-center text-red-500">
+        {t("mine.error")}{" "}
+        <button
+          className="text-link"
+          onClick={() => {
+            void refetchLabels();
+            void refetch();
+          }}
+        >
+          {t("common.retry")}
+        </button>
+      </div>
     );
   }
 
@@ -109,6 +122,11 @@ export const Mine = () => {
       </header>
 
       <NameListView
+        queryFailed={isError}
+        onRetry={() => {
+          void refetchLabels();
+          void refetch();
+        }}
         records={records}
         isLoading={isLoading}
         viewStateKey="mine"

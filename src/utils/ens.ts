@@ -39,8 +39,9 @@ export const isRenewable = (status?: string) =>
   status === "Active" || status === "Grace";
 
 export const isRegistrationEligible = (
-  record: Pick<NameRecord, "registrationEligibility">,
-) => record.registrationEligibility === "eligible";
+  record: Pick<NameRecord, "status" | "registrationEligibility">,
+) =>
+  record.status !== "Unknown" && record.registrationEligibility === "eligible";
 
 export const fetchPremiumPrice = (
   releaseTime: number,

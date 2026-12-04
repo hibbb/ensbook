@@ -1,3 +1,4 @@
+import { timestamp } from "../../utils/lifecycle";
 // src/components/ReminderModal/index.tsx
 
 import { useState } from "react";
@@ -37,7 +38,7 @@ export const ReminderModal = ({
   const [selectedReminders, setSelectedReminders] = useState<number[]>([30, 7]);
   const { t } = useTranslation();
 
-  if (!record) return null;
+  if (!record || !timestamp(record.expiryTime)) return null;
 
   const handleToggleReminder = (days: number) => {
     setSelectedReminders((prev) =>

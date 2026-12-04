@@ -74,6 +74,11 @@ export async function fetchNameRecordsRPC(
       blockNumber: block.number,
       allowFailure: true,
     });
+    if (
+      results.every((result, i) => i % 4 !== 0 || result.status !== "success")
+    ) {
+      throw new Error("ENS registry lookup failed");
+    }
     records.forEach((r, i) => {
       const [state, legacyExpiry, holder, wrappedHolder] = results
         .slice(4 * i, 4 * i + 4)
@@ -151,7 +156,7 @@ export async function fetchNameRecordsRPC(
       } else if (!reserved) r.registrationEligibility = "unknown";
     });
   } catch {
-    console.warn("ENS RPC name lookup failed");
+    throw new Error("ENS RPC name lookup failed");
   }
   return records;
 }

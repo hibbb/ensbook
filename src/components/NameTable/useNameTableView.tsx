@@ -4,7 +4,7 @@ import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import type { NameRecord } from "../../types/ensNames";
 import { isRenewable, isRegistrationEligible } from "../../utils/ens";
 import type { SortField, SortConfig, FilterConfig } from "./types";
-import { processNameRecords } from "./utils";
+import { processNameRecords, restoreFilterConfig } from "./utils";
 import { getViewState, saveViewState } from "../../services/storage/userStore";
 import type { PageViewState } from "../../types/userData";
 
@@ -40,7 +40,7 @@ export const useNameTableView = (
 
   const [filterConfig, setFilterConfig] = useState<FilterConfig>(() => {
     const saved = getSavedState();
-    return { ...DEFAULT_FILTER, ...(saved.filter || {}) };
+    return restoreFilterConfig(saved.filter);
   });
 
   // 监听 key 变化，重置状态
@@ -48,7 +48,7 @@ export const useNameTableView = (
   if (prevKey !== viewStateKey) {
     const saved = getSavedState();
     setSortConfig(saved.sort || DEFAULT_SORT);
-    setFilterConfig({ ...DEFAULT_FILTER, ...(saved.filter || {}) });
+    setFilterConfig(restoreFilterConfig(saved.filter));
     setPrevKey(viewStateKey);
   }
 
@@ -83,16 +83,14 @@ export const useNameTableView = (
       }
     };
 
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key && e.key.includes("ensbook_user_data")) handleExternalUpdate();
+    };
     window.addEventListener("user-settings-updated", handleExternalUpdate);
-    window.addEventListener("storage", (e) => {
-      if (e.key && e.key.includes("ensbook_user_data")) {
-        handleExternalUpdate();
-      }
-    });
-
+    window.addEventListener("storage", handleStorage);
     return () => {
       window.removeEventListener("user-settings-updated", handleExternalUpdate);
-      window.removeEventListener("storage", handleExternalUpdate);
+      window.removeEventListener("storage", handleStorage);
     };
   }, [getSavedState]);
 

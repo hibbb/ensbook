@@ -22,6 +22,8 @@ interface NameListViewProps {
   // 1. 数据源
   records: NameRecord[] | undefined;
   isLoading: boolean;
+  queryFailed?: boolean;
+  onRetry?: () => void;
 
   // 2. 视图状态 Key (必填)
   viewStateKey: string;
@@ -39,6 +41,8 @@ interface NameListViewProps {
 export const NameListView = ({
   records,
   isLoading,
+  queryFailed = false,
+  onRetry,
   viewStateKey,
   showCollectionTags = true,
   isOwnerColumnReadOnly = false,
@@ -81,6 +85,19 @@ export const NameListView = ({
 
   return (
     <>
+      {queryFailed && (
+        <div
+          role="alert"
+          className="mb-4 flex items-center gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        >
+          <span>{t("common.query_failed")}</span>
+          {onRetry && (
+            <button type="button" onClick={onRetry} className="text-link">
+              {t("common.retry")}
+            </button>
+          )}
+        </div>
+      )}
       <NameTable
         // 数据与加载状态
         records={tableView.processedRecords}

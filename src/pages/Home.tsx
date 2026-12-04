@@ -44,6 +44,8 @@ export const Home = () => {
     data: fetchedRecords,
     isLoading: isLoadingRecords,
     isPlaceholderData,
+    isError: queryFailed,
+    refetch,
   } = useNameRecords(resolvedLabels);
 
   // 乐观 UI 数据合并
@@ -202,6 +204,8 @@ export const Home = () => {
       {hasContent && (
         <div className="flex-1 animate-in fade-in slide-in-from-bottom-8 duration-700 fill-mode-forwards pb-20">
           <NameListView
+            queryFailed={queryFailed}
+            onRetry={() => void refetch()}
             records={mergedRecords}
             isLoading={isResolving || isLoadingRecords || isPlaceholderData}
             viewStateKey="home"
