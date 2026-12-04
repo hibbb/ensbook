@@ -4,15 +4,7 @@
 // 1. 基础设施与 RPC (Infrastructure)
 // ----------------------------------------------------------------
 
-export const WALLET_CONNECT_PROJECT_ID =
-  import.meta.env.VITE_WALLET_CONNECT_PROJECT_ID || "";
 export const ALCHEMY_API_KEY = import.meta.env.VITE_ALCHEMY_API_KEY || "";
-
-if (!WALLET_CONNECT_PROJECT_ID) {
-  console.warn(
-    "VITE_WALLET_CONNECT_PROJECT_ID is missing. Wallet connection may fail.",
-  );
-}
 
 // ----------------------------------------------------------------
 // 2. 数据索引服务 (The Graph)

@@ -21,7 +21,6 @@ import { ITEMS_PER_PAGE } from "../../config/constants";
 interface NameTableProps {
   records: NameRecord[] | undefined | null;
   isLoading: boolean;
-  isConnected: boolean;
   sortConfig: SortConfig;
   onSort: (field: SortField) => void;
   filterConfig: FilterConfig;
@@ -41,7 +40,6 @@ interface NameTableProps {
     memosCount?: number;
     memoTotal?: number;
   };
-  ownershipCounts?: { mine: number; others: number };
   levelCounts?: Record<number, number>;
   isViewStateDirty?: boolean;
   onResetViewState?: () => void;
@@ -50,7 +48,6 @@ interface NameTableProps {
     count: number;
     label: string;
     address: string;
-    isMyself: boolean;
   }[];
   ownerStats?: { total: number; displayed: number };
   isOwnerColumnReadOnly?: boolean;
@@ -103,8 +100,6 @@ const NameTableComponent = (props: NameTableProps) => {
   const showSkeleton = props.isLoading || isResolvingPage;
   const skeletonCount = props.skeletonRows || 8;
 
-  const ownershipCounts = props.ownershipCounts || { mine: 0, others: 0 };
-
   const statusSet = new Set<string>();
   safeRecords.forEach((r) => statusSet.add(r.status));
   const uniqueStatuses = Array.from(statusSet).sort();
@@ -132,7 +127,6 @@ const NameTableComponent = (props: NameTableProps) => {
             onSort={props.onSort}
             filterConfig={props.filterConfig}
             onFilterChange={props.onFilterChange}
-            isConnected={props.isConnected}
             hasRecords={safeRecords.length > 0}
             onBatchDelete={props.onBatchDelete}
             onAddToHome={props.onAddToHome}
@@ -142,7 +136,6 @@ const NameTableComponent = (props: NameTableProps) => {
             statusCounts={props.statusCounts}
             actionCounts={props.actionCounts}
             nameCounts={props.nameCounts}
-            ownershipCounts={ownershipCounts}
             levelCounts={props.levelCounts}
             ownerCounts={props.ownerCounts}
             ownerStats={props.ownerStats}

@@ -2,7 +2,6 @@ import { ReminderModal } from "../ReminderModal";
 // src/components/NameListView/index.tsx
 
 import { useCallback, useState } from "react";
-import { useAccount } from "wagmi";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { NameRecord } from "../../types/ensNames";
@@ -50,11 +49,10 @@ export const NameListView = ({
   onDelete,
   onBatchDelete,
 }: NameListViewProps) => {
-  const { address, isConnected } = useAccount();
   const { t } = useTranslation();
 
   // 1. 视图状态管理 (传入 viewStateKey)
-  const tableView = useNameTableView(records, address, viewStateKey);
+  const tableView = useNameTableView(records, viewStateKey);
 
   // 2. 交易动作管理
   const [reminder, setReminder] = useState<NameRecord | null>(null);
@@ -102,7 +100,6 @@ export const NameListView = ({
         // 数据与加载状态
         records={tableView.processedRecords}
         isLoading={isLoading}
-        isConnected={isConnected}
         // 视图状态
         sortConfig={tableView.sortConfig}
         onSort={tableView.handleSort}
@@ -117,7 +114,6 @@ export const NameListView = ({
         levelCounts={tableView.levelCounts}
         ownerCounts={tableView.ownerCounts}
         ownerStats={tableView.ownerStats}
-        ownershipCounts={tableView.ownershipCounts}
         // 视图重置
         isViewStateDirty={tableView.isViewStateDirty}
         onResetViewState={tableView.resetViewState}

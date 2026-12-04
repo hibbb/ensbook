@@ -7,29 +7,23 @@ import { fetchPrimaryNames } from "../../../utils/fetchPrimaryNames";
 
 interface UseOwnerStatsProps {
   baseRecords: NameRecord[];
-  currentAddress?: string;
   passOthers: (r: NameRecord, exclude: string[]) => boolean;
 }
 
 export const useOwnerStats = ({
   baseRecords,
-  currentAddress,
   passOthers,
 }: UseOwnerStatsProps) => {
   const [resolvedOwnerNames, setResolvedOwnerNames] = useState<
     Record<string, string>
   >({});
-  const myAddressLower = currentAddress?.toLowerCase();
 
   // 1. 计算原始排序列表
   const rawSortedOwners = useMemo(() => {
     const ownerMap = new Map<
       string,
-      { count: number; label: string; address: string; isMyself: boolean }
+      { count: number; label: string; address: string }
     >();
-
-    let mineCount = 0;
-    let totalOwnerRecords = 0;
 
     baseRecords
       .filter((r) => passOthers(r, ["owner"]))
@@ -37,18 +31,12 @@ export const useOwnerStats = ({
         if (!r.owner) return;
         const key = r.owner.toLowerCase();
 
-        totalOwnerRecords++;
-        if (key === myAddressLower) {
-          mineCount++;
-        }
-
         let current = ownerMap.get(key);
         if (!current) {
           current = {
             count: 0,
             label: "",
             address: key,
-            isMyself: key === myAddressLower,
           };
           current.label = truncateAddress(r.owner);
         }
@@ -64,8 +52,6 @@ export const useOwnerStats = ({
     const totalOwnersCount = ownerMap.size;
 
     const allOwners = Array.from(ownerMap.values()).sort((a, b) => {
-      if (a.isMyself && !b.isMyself) return -1;
-      if (!a.isMyself && b.isMyself) return 1;
       return b.count - a.count;
     });
 
@@ -75,12 +61,8 @@ export const useOwnerStats = ({
         total: totalOwnersCount,
         displayed: allOwners.slice(0, 50).length,
       },
-      counts: {
-        mine: mineCount,
-        others: totalOwnerRecords - mineCount,
-      },
     };
-  }, [baseRecords, passOthers, myAddressLower]);
+  }, [baseRecords, passOthers]);
 
   // 2. 异步解析副作用
   useEffect(() => {
@@ -127,6 +109,5 @@ export const useOwnerStats = ({
   return {
     ownerCounts,
     ownerStats: rawSortedOwners.stats,
-    ownershipCounts: rawSortedOwners.counts,
   };
 };

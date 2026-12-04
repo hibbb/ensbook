@@ -17,9 +17,6 @@
   <a href="https://www.typescriptlang.org/">
     <img src="https://img.shields.io/badge/TypeScript-5-blue?style=flat-square&logo=typescript" alt="TypeScript">
   </a>
-  <a href="https://wagmi.sh/">
-    <img src="https://img.shields.io/badge/Wagmi-v3-grey?style=flat-square" alt="Wagmi">
-  </a>
   <a href="https://vitejs.dev/">
     <img src="https://img.shields.io/badge/Vite-Fast-yellow?style=flat-square&logo=vite" alt="Vite">
   </a>
@@ -31,7 +28,7 @@
 
 **ENSBook** 是一款坚持 **Local-First（本地优先）** 哲学的 ENS 域名管理终端。
 
-ENSBook 读取以太坊主网合约和 The Graph 索引，兼容 ENSv1 与 ENSv2 名称。关注列表、备注、等级和视图偏好保存在浏览器本地，注册与续费通过名称对应的官方 ENS App 页面完成。
+ENSBook 读取以太坊主网合约和 The Graph 索引，兼容 ENSv1 与 ENSv2 名称。关注列表、备注、等级和视图偏好保存在浏览器本地，注册与续费通过名称对应的官方 ENS App 页面完成，钱包连接由官方 App 处理。需要观察的地址可在 Mine 中配置。
 
 ## ✨ 核心特性
 
@@ -79,7 +76,7 @@ ENSBook 为不同的使用场景设计了互补的工作台：
 ## 🛠️ 技术栈
 
 - **核心**: React 18, TypeScript, Vite
-- **Web3**: Wagmi v3, Viem, ConnectKit
+- **Web3**: Viem
 - **数据**: 以太坊 RPC、The Graph (GraphQL)
 - **状态**: TanStack Query (React Query), Custom Local Store
 - **国际化**: i18next, react-i18next
@@ -88,8 +85,7 @@ ENSBook 为不同的使用场景设计了互补的工作台：
 ## 本地开发
 
 使用 Node.js 22 或更新版本与 pnpm。执行 `pnpm install` 后运行 `pnpm dev`。
-在 Vite 环境文件中配置 `VITE_ALCHEMY_API_KEY`、
-`VITE_SUBGRAPH_API_KEY` 和 `VITE_WALLET_CONNECT_PROJECT_ID`，
+在 Vite 环境文件中配置 `VITE_ALCHEMY_API_KEY` 和 `VITE_SUBGRAPH_API_KEY`，
 `VITE_OPENSEA_API_KEY` 为可选配置。前端 key 对浏览器可见，
 请在服务商处设置部署来源限制。
 
@@ -98,4 +94,4 @@ ENSBook 为不同的使用场景设计了互补的工作台：
 后台刷新失败时保留最近一次成功结果并显示警告。
 
 运行 `pnpm build` 构建生产版本，`pnpm lint` 执行静态检查。
-修改 ABI 后运行 `pnpm wagmi:generate`。
+只读 ABI 定义统一维护在 `src/abis/index.ts`。

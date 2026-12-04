@@ -10,8 +10,6 @@
     "retry": "重试",
     "abort": "放弃",
     "got_it": "明白了",
-    "connect_wallet": "连接钱包",
-    "not_connected": "未连接",
     "loading": "加载中...",
     "unknown": "未知",
     "copy_success": "已复制 {{label}}",
@@ -213,9 +211,6 @@
       "by_status": "按状态删除",
       "by_length": "按长度删除",
       "by_wrap": "按包装删除",
-      "by_owner": "按所有者删除",
-      "connected_wallet": "已连接钱包",
-      "others": "其他人的",
       "clear_all": "全部清空"
     },
     "cell": {
@@ -225,7 +220,6 @@
       "copy_addr": "复制地址",
       "copy_primary": "复制主域名",
       "view_portfolio": "点击查看该账户持仓",
-      "is_connected_wallet": "这是当前连接的钱包",
       "unknown_status": "数据获取失败，无法确定状态",
       "reg_time": "注册时间",
       "exp_time": "过期时间",

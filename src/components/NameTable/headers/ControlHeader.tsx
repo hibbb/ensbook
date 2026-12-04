@@ -24,7 +24,6 @@ interface ControlHeaderProps {
     availableLengths: number[];
     wrappedCounts: { all: number; wrapped: number; unwrapped: number };
   };
-  ownershipCounts?: { mine: number; others: number };
 }
 
 export const ControlHeader = ({
@@ -37,7 +36,6 @@ export const ControlHeader = ({
     availableLengths: [],
     wrappedCounts: { all: 0, wrapped: 0, unwrapped: 0 },
   },
-  ownershipCounts = { mine: 0, others: 0 },
 }: ControlHeaderProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -125,9 +123,6 @@ export const ControlHeader = ({
   const hasWrapped = nameCounts.wrappedCounts.wrapped > 0;
   const hasUnwrapped = nameCounts.wrappedCounts.unwrapped > 0;
   const activeWrappedCount = (hasWrapped ? 1 : 0) + (hasUnwrapped ? 1 : 0);
-  const hasMine = ownershipCounts.mine > 0;
-  const hasOthers = ownershipCounts.others > 0;
-  const activeOwnerCount = (hasMine ? 1 : 0) + (hasOthers ? 1 : 0);
 
   return (
     <ThWrapper className="justify-center">
@@ -265,51 +260,6 @@ export const ControlHeader = ({
                         </div>
                       </button>
                     )}
-                    <div className="h-px bg-gray-100 my-1 mx-2" />
-                  </>
-                )}
-                {activeOwnerCount > 1 && (
-                  <>
-                    <div className="px-4 py-1 text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
-                      {t("table.delete.by_owner")}
-                    </div>
-                    <button
-                      onClick={() =>
-                        handleItemClick({ type: "owner", value: "mine" })
-                      }
-                      className="w-full text-left px-4 py-2 text-gray-600 hover:bg-gray-200 hover:text-red-500 transition-colors flex items-center justify-between group/item"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span>{t("table.delete.connected_wallet")}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs opacity-60 font-sans font-regular">
-                          ({ownershipCounts.mine})
-                        </span>
-                        <FontAwesomeIcon
-                          icon={faTrash}
-                          className="opacity-0 group-hover/item:opacity-100 text-[10px]"
-                        />
-                      </div>
-                    </button>
-
-                    <button
-                      onClick={() =>
-                        handleItemClick({ type: "owner", value: "others" })
-                      }
-                      className="w-full text-left px-4 py-2 text-gray-600 hover:bg-gray-200 hover:text-red-500 transition-colors flex items-center justify-between group/item"
-                    >
-                      <span>{t("table.delete.others")}</span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs opacity-60 font-sans font-regular">
-                          ({ownershipCounts.others})
-                        </span>
-                        <FontAwesomeIcon
-                          icon={faTrash}
-                          className="opacity-0 group-hover/item:opacity-100 text-[10px]"
-                        />
-                      </div>
-                    </button>
                     <div className="h-px bg-gray-100 my-1 mx-2" />
                   </>
                 )}

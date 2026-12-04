@@ -18,7 +18,6 @@ interface TableHeaderProps {
   onSort: (field: SortField) => void;
   filterConfig: FilterConfig;
   onFilterChange: (config: FilterConfig) => void;
-  isConnected: boolean;
   onBatchDelete?: (criteria: DeleteCriteria) => void;
   onAddToHome?: (record: NameRecord) => void;
   hasRecords?: boolean;
@@ -34,13 +33,11 @@ interface TableHeaderProps {
     memosCount?: number;
     memoTotal?: number;
   };
-  ownershipCounts?: { mine: number; others: number };
   levelCounts?: Record<number, number>;
   ownerCounts?: {
     count: number;
     label: string;
     address: string;
-    isMyself: boolean;
   }[];
   ownerStats?: { total: number; displayed: number };
   isOwnerColumnReadOnly?: boolean;
@@ -51,7 +48,6 @@ export const TableHeader = ({
   onSort,
   filterConfig,
   onFilterChange,
-  isConnected,
   onBatchDelete,
   onAddToHome,
   uniqueStatuses,
@@ -65,7 +61,6 @@ export const TableHeader = ({
     memosCount: 0,
     memoTotal: 0,
   },
-  ownershipCounts = { mine: 0, others: 0 },
   levelCounts = {},
   ownerCounts = [],
   ownerStats = { total: 0, displayed: 0 },
@@ -112,7 +107,6 @@ export const TableHeader = ({
           <OwnerHeader
             sortConfig={sortConfig}
             filterConfig={filterConfig}
-            isConnected={isConnected}
             onSort={onSort}
             onFilterChange={onFilterChange}
             ownerCounts={ownerCounts}
@@ -146,7 +140,6 @@ export const TableHeader = ({
             uniqueStatuses={uniqueStatuses}
             statusCounts={statusCounts}
             nameCounts={nameCounts}
-            ownershipCounts={ownershipCounts}
           />
         </th>
       </tr>

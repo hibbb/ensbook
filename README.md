@@ -17,9 +17,6 @@
   <a href="https://www.typescriptlang.org/">
     <img src="https://img.shields.io/badge/TypeScript-5-blue?style=flat-square&logo=typescript" alt="TypeScript">
   </a>
-  <a href="https://wagmi.sh/">
-    <img src="https://img.shields.io/badge/Wagmi-v3-grey?style=flat-square" alt="Wagmi">
-  </a>
   <a href="https://vitejs.dev/">
     <img src="https://img.shields.io/badge/Vite-Fast-yellow?style=flat-square&logo=vite" alt="Vite">
   </a>
@@ -32,6 +29,7 @@
 **ENSBook** is a decentralized ENS management terminal built on the **Local-First** philosophy.
 
 ENSBook reads Ethereum mainnet contracts and The Graph indexes to observe ENSv1 and ENSv2 names. Watchlists, notes, levels and view preferences stay in browser local storage. Registration and renewal links open the selected name in the official ENS App.
+Wallet connection is handled there. Configure addresses to observe in Mine.
 
 ## ✨ Key Features
 
@@ -79,7 +77,7 @@ ENSBook designs two complementary workspaces for different user needs:
 ## 🛠️ Tech Stack
 
 - **Core**: React 18, TypeScript, Vite
-- **Web3**: Wagmi v3, Viem, ConnectKit
+- **Web3**: Viem
 - **Data**: Ethereum RPC, The Graph (GraphQL)
 - **State**: TanStack Query (React Query), Custom Local Store
 - **i18n**: i18next, react-i18next
@@ -88,8 +86,7 @@ ENSBook designs two complementary workspaces for different user needs:
 ## Development
 
 Use Node.js 22 or later and pnpm. Run `pnpm install`, then `pnpm dev`.
-Configure `VITE_ALCHEMY_API_KEY`, `VITE_SUBGRAPH_API_KEY`, and
-`VITE_WALLET_CONNECT_PROJECT_ID` in a Vite environment file.
+Configure `VITE_ALCHEMY_API_KEY` and `VITE_SUBGRAPH_API_KEY` in a Vite environment file.
 `VITE_OPENSEA_API_KEY` is optional. Frontend keys are visible to the browser,
 so apply provider restrictions for your deployment origin.
 
@@ -99,4 +96,4 @@ are reported separately from empty results. Failed background refreshes retain
 the last successful results with a warning.
 
 Run `pnpm build` for the production build and `pnpm lint` for static checks.
-After ABI changes, run `pnpm wagmi:generate`.
+Read-only ABI definitions are maintained in `src/abis/index.ts`.

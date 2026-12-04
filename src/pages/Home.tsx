@@ -1,7 +1,6 @@
 // src/pages/Home.tsx
 
 import { useState, useMemo, useCallback } from "react";
-import { useAccount } from "wagmi";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { namehash, labelhash } from "viem";
@@ -29,7 +28,6 @@ import type { NameRecord } from "../types/ensNames";
 import type { DeleteCriteria } from "../components/NameTable/types";
 
 export const Home = () => {
-  const { address } = useAccount(); // 仅用于判断是否连接，传给 NameListView 内部的 Hook 已经不需要了，但这里保留也没事
   const { t } = useTranslation();
   useDocumentTitle("Home");
 
@@ -159,24 +157,6 @@ export const Home = () => {
           );
           break;
         }
-        case "owner": {
-          if (!address) {
-            toast.error(t("common.connect_wallet"));
-            return;
-          }
-          const isDeletingMine = value === "mine";
-          labelsToDelete = new Set(
-            targetRecords
-              .filter((r) => {
-                const recordOwner = r.owner?.toLowerCase();
-                const myAddress = address.toLowerCase();
-                const isOwner = recordOwner === myAddress;
-                return isDeletingMine ? isOwner : !isOwner;
-              })
-              .map((r) => r.label),
-          );
-          break;
-        }
       }
 
       if (labelsToDelete.size === 0) return;
@@ -187,7 +167,7 @@ export const Home = () => {
       );
       toast.success(t("home.toast.delete_success"));
     },
-    [mergedRecords, address, t],
+    [mergedRecords, t],
   );
 
   return (

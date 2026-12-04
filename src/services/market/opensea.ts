@@ -77,7 +77,7 @@ async function fetchBestPrice(
   side: "listings" | "offers",
 ) {
   const { tokenId, contract } = asset;
-  const url = `${OPENSEA_API_BASE_URL}/${side}/collection/ens/nfts/${tokenId}/best`;
+  const url = `${OPENSEA_API_BASE_URL}/${side}/collection/ens/nfts/${tokenId}/best?contract_address=${encodeURIComponent(contract)}`;
 
   try {
     const res = await fetch(url, {

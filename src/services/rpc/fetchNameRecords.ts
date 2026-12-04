@@ -9,7 +9,7 @@ import {
   ethRegistrarAbi,
   ensNameWrapperAbi,
   ensV2EthRegistryAbi,
-} from "../../wagmi-generated";
+} from "../../abis";
 import { lifecycle, timestamp, V2_GRACE } from "../../utils/lifecycle";
 
 export async function fetchNameRecordsRPC(

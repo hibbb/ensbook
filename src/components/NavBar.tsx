@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ConnectKitButton } from "connectkit";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faMagnifyingGlass,
@@ -78,7 +77,6 @@ export const NavBar = () => {
               />
             </button>
           </Tooltip>
-          <ConnectKitButton />
         </div>
       </nav>
 

@@ -5,7 +5,6 @@ import {
   faSortAlphaUp,
   faCheck,
   faUser,
-  faWallet,
   faUsers,
 } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -18,14 +17,12 @@ import type { SortConfig, SortField, FilterConfig } from "../types";
 interface OwnerHeaderProps {
   sortConfig: SortConfig;
   filterConfig: FilterConfig;
-  isConnected: boolean;
   onSort: (field: SortField) => void;
   onFilterChange: (config: FilterConfig) => void;
   ownerCounts: {
     count: number;
     label: string;
     address: string;
-    isMyself: boolean;
   }[];
   ownerStats: { total: number; displayed: number };
   disabled?: boolean;
@@ -60,8 +57,6 @@ export const OwnerHeader = ({
             title={t("table.filter.sort_owner")}
             disabled={disabled}
           />
-
-          {/* 🗑️ 已移除单独的“Only Me”按钮 */}
 
           <FilterDropdown
             isActive={isActive}
@@ -105,13 +100,13 @@ export const OwnerHeader = ({
               ownerCounts.map((item) => {
                 const isSelected = ownerList.includes(item.address);
 
-                // 动态样式：自己高亮
+                // Highlight selected owner filters.
                 let containerClass =
                   "px-4 py-2 text-sm flex justify-between items-center transition-colors cursor-pointer hover:bg-gray-50 text-text-main ";
 
                 if (isSelected) {
                   containerClass += "font-sans font-semibold ";
-                  if (!item.isMyself) containerClass += "text-link ";
+                  containerClass += "text-link ";
                 }
 
                 return (
@@ -131,14 +126,8 @@ export const OwnerHeader = ({
                     }}
                   >
                     <div className="flex items-center gap-2 overflow-hidden">
-                      <div
-                        className={`w-5 flex justify-center ${item.isMyself ? "text-link" : "text-gray-400"}`}
-                      >
-                        {/* 动态图标：自己显示 Wallet */}
-                        <FontAwesomeIcon
-                          icon={item.isMyself ? faWallet : faUser}
-                          size="xs"
-                        />
+                      <div className="w-5 flex justify-center text-gray-400">
+                        <FontAwesomeIcon icon={faUser} size="xs" />
                       </div>
                       <span
                         className="truncate max-w-[140px]"
@@ -149,9 +138,7 @@ export const OwnerHeader = ({
                     </div>
 
                     <div className="flex items-center gap-2 pl-2">
-                      <span
-                        className={`text-xs font-sans font-regular ${item.isMyself ? "text-link" : "text-gray-400"}`}
-                      >
+                      <span className="text-xs font-sans font-regular text-gray-400">
                         ({item.count})
                       </span>
                       {isSelected && (

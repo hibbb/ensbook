@@ -25,7 +25,6 @@ export const DEFAULT_FILTER: FilterConfig = {
 // 接收 viewStateKey
 export const useNameTableView = (
   records: NameRecord[] | undefined,
-  currentAddress: string | undefined,
   viewStateKey: string,
 ) => {
   // 1. 直接使用通用方法
@@ -193,9 +192,8 @@ export const useNameTableView = (
     },
   );
 
-  const { ownerCounts, ownerStats, ownershipCounts } = useOwnerStats({
+  const { ownerCounts, ownerStats } = useOwnerStats({
     baseRecords,
-    currentAddress,
     passOthers,
   });
 
@@ -238,6 +236,5 @@ export const useNameTableView = (
     levelCounts,
     ownerCounts,
     ownerStats,
-    ownershipCounts,
   };
 };

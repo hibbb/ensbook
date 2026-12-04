@@ -1,6 +1,6 @@
 // src/components/NameTable/types.ts
 
-export type DeleteType = "all" | "status" | "length" | "wrapped" | "owner";
+export type DeleteType = "all" | "status" | "length" | "wrapped";
 
 export type SortField =
   | "label"

@@ -10,8 +10,6 @@
     "retry": "Retry",
     "abort": "Abort",
     "got_it": "Got it",
-    "connect_wallet": "Connect Wallet",
-    "not_connected": "Not Connected",
     "loading": "Loading...",
     "unknown": "Unknown",
     "copy_success": "Copied {{label}}",
@@ -213,9 +211,6 @@
       "by_status": "Delete by Status",
       "by_length": "Delete by Length",
       "by_wrap": "Delete by Wrap",
-      "by_owner": "Delete by Owner",
-      "connected_wallet": "Connected Wallet",
-      "others": "Others",
       "clear_all": "Clear All"
     },
     "cell": {
@@ -225,7 +220,6 @@
       "copy_addr": "Copy Address",
       "copy_primary": "Copy Primary Name",
       "view_portfolio": "Click to view account portfolio",
-      "is_connected_wallet": "This is the connected wallet",
       "unknown_status": "Data fetch failed, status unknown",
       "reg_time": "Registered",
       "exp_time": "Expires",
