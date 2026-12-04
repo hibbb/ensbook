@@ -1,8 +1,28 @@
 import type { NameRecord } from "../types/ensNames";
 import { MAINNET_CONTRACTS } from "../config/contracts";
 
-export const ensAppUrl = (label: string) =>
-  `https://app.ens.domains/${encodeURIComponent(label)}.eth`;
+export const ensAppUrl = (
+  label: string,
+  page?: "register" | "renew" | "renew-v1",
+) =>
+  `https://app.ens.domains/${page ? `${page}/` : ""}${encodeURIComponent(label)}.eth`;
+
+export function ensActionUrl(
+  record: Pick<
+    NameRecord,
+    "label" | "protocol" | "status" | "registrationEligibility"
+  >,
+): string | null {
+  if (isRenewable(record.status)) {
+    if (record.protocol === "v1") return ensAppUrl(record.label, "renew-v1");
+    if (record.protocol === "v2") return ensAppUrl(record.label, "renew");
+    // Let the official name page route renewal when the protocol is unknown.
+    return ensAppUrl(record.label);
+  }
+  return isRegistrationEligible(record)
+    ? ensAppUrl(record.label, "register")
+    : null;
+}
 
 export function currentAsset(record: NameRecord) {
   if (!isRenewable(record.status)) return null;

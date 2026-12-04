@@ -5,11 +5,7 @@ import {
   faCalendarPlus,
   faCartShopping,
 } from "@fortawesome/free-solid-svg-icons";
-import {
-  ensAppUrl,
-  isRegistrationEligible,
-  isRenewable,
-} from "../../../utils/ens";
+import { ensActionUrl, isRenewable } from "../../../utils/ens";
 import type { NameRecord } from "../../../types/ensNames";
 
 export function ActionCell({
@@ -21,15 +17,13 @@ export function ActionCell({
 }) {
   const { t } = useTranslation();
   const renewable = isRenewable(record.status);
-  const registrable =
-    record.status !== "Unknown" && isRegistrationEligible(record);
-  if (!renewable && !registrable)
-    return <span className="text-gray-300">—</span>;
+  const actionUrl = ensActionUrl(record);
+  if (!actionUrl) return <span className="text-gray-300">—</span>;
   return (
     <div className="h-12 flex gap-3 items-center">
       <a
         className="inline-flex items-center gap-1.5 text-sm text-link"
-        href={ensAppUrl(record.label)}
+        href={actionUrl}
         target="_blank"
         rel="noopener noreferrer"
       >
