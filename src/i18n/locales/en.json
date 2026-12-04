@@ -243,11 +243,6 @@
       "copy_label": "Copy Label",
       "copy_name": "Copy Name",
       "ens_app_link": "Click to view on ENS APP",
-      "meta_tooltip": "Metadata Details",
-      "meta_title": "Metadata",
-      "length": "Length",
-      "state": "State",
-      "copy_full": "Copy full value",
       "delete_item": "Delete {{label}}.eth",
       "cannot_delete": "Cannot delete",
       "add_to_home": "Add {{label}}.eth to Home"

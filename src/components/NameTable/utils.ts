@@ -1,6 +1,6 @@
 // src/components/NameTable/utils.ts
 
-import { isRenewable, isRegistrable } from "../../utils/ens";
+import { isRenewable, isRegistrationEligible } from "../../utils/ens";
 import type { NameRecord } from "../../types/ensNames";
 import type { SortConfig, FilterConfig } from "./types";
 
@@ -31,7 +31,10 @@ export const processNameRecords = (
       if (filterConfig.actionType === "renew" && !isRenewable(r.status)) {
         return false;
       }
-      if (filterConfig.actionType === "register" && !isRegistrable(r.status)) {
+      if (
+        filterConfig.actionType === "register" &&
+        !isRegistrationEligible(r)
+      ) {
         return false;
       }
     }
@@ -50,8 +53,16 @@ export const processNameRecords = (
     }
 
     if (filterConfig.wrappedType !== "all") {
-      if (filterConfig.wrappedType === "wrapped" && !r.wrapped) return false;
-      if (filterConfig.wrappedType === "unwrapped" && r.wrapped) return false;
+      if (
+        filterConfig.wrappedType === "wrapped" &&
+        r.v1WrapperState !== "wrapped"
+      )
+        return false;
+      if (
+        filterConfig.wrappedType === "unwrapped" &&
+        r.v1WrapperState !== "unwrapped"
+      )
+        return false;
     }
 
     if (

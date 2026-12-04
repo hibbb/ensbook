@@ -18,15 +18,9 @@ interface TableRowProps {
   record: NameRecord;
   index: number;
   now: number;
-  isConnected: boolean;
   onDelete?: (record: NameRecord) => void;
   onAddToHome?: (record: NameRecord) => void;
-  isSelected?: boolean;
-  onToggleSelection?: (label: string) => void;
-  onRegister?: (record: NameRecord) => void;
-  onRenew?: (record: NameRecord) => void;
   onReminder?: (record: NameRecord) => void;
-  isPending?: boolean;
   onLevelChange?: (record: NameRecord, newLevel: number) => void;
   isOwnerColumnReadOnly?: boolean;
   showCollectionTags?: boolean;
@@ -36,15 +30,9 @@ export const TableRow = ({
   record,
   index,
   now,
-  isConnected,
   onDelete,
   onAddToHome,
-  isSelected,
-  onToggleSelection,
-  onRegister,
-  onRenew,
   onReminder,
-  isPending = false,
   onLevelChange,
   isOwnerColumnReadOnly,
   showCollectionTags,
@@ -112,16 +100,7 @@ export const TableRow = ({
       </td>
 
       <td className="text-right">
-        <ActionCell
-          record={record}
-          isConnected={isConnected}
-          isPending={isPending}
-          isSelected={isSelected}
-          onToggleSelection={onToggleSelection}
-          onRegister={onRegister}
-          onRenew={onRenew}
-          onReminder={onReminder}
-        />
+        <ActionCell record={record} onReminder={onReminder} />
       </td>
 
       <td className="text-center">

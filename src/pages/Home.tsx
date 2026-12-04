@@ -40,7 +40,11 @@ export const Home = () => {
   const [isResolving, setIsResolving] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
 
-  const { data: fetchedRecords } = useNameRecords(resolvedLabels);
+  const {
+    data: fetchedRecords,
+    isLoading: isLoadingRecords,
+    isPlaceholderData,
+  } = useNameRecords(resolvedLabels);
 
   // 乐观 UI 数据合并
   const mergedRecords = useMemo(() => {
@@ -54,6 +58,11 @@ export const Home = () => {
         labelhash: labelhash(label),
         length: label.length,
         status: "Unknown",
+        registrationEligibility: "unknown",
+        protocol: "unknown",
+        v1WrapperState: "unknown",
+        v2State: "unknown",
+        dataSource: "local",
         owner: null,
         wrapped: false,
         registeredTime: 0,
@@ -140,7 +149,10 @@ export const Home = () => {
           const isWrapped = value as boolean;
           labelsToDelete = new Set(
             targetRecords
-              .filter((r) => r.wrapped === isWrapped)
+              .filter(
+                (r) =>
+                  r.v1WrapperState === (isWrapped ? "wrapped" : "unwrapped"),
+              )
               .map((r) => r.label),
           );
           break;
@@ -191,7 +203,7 @@ export const Home = () => {
         <div className="flex-1 animate-in fade-in slide-in-from-bottom-8 duration-700 fill-mode-forwards pb-20">
           <NameListView
             records={mergedRecords}
-            isLoading={isResolving}
+            isLoading={isResolving || isLoadingRecords || isPlaceholderData}
             viewStateKey="home"
             showCollectionTags={true}
             isOwnerColumnReadOnly={false}

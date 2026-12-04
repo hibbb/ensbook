@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import type { NameRecord } from "../../../types/ensNames";
-import { isRenewable, isRegistrable } from "../../../utils/ens";
+import { isRenewable, isRegistrationEligible } from "../../../utils/ens";
 
 interface UseTableStatsProps {
   baseRecords: NameRecord[];
@@ -26,7 +26,7 @@ export const useTableStats = ({
     );
     const actionCounts = {
       all: recordsForAction.length,
-      register: recordsForAction.filter((r) => isRegistrable(r.status)).length,
+      register: recordsForAction.filter(isRegistrationEligible).length,
       renew: recordsForAction.filter((r) => isRenewable(r.status)).length,
     };
 
@@ -46,8 +46,11 @@ export const useTableStats = ({
     );
     const wrappedCounts = {
       all: recordsForWrapped.length,
-      wrapped: recordsForWrapped.filter((r) => r.wrapped).length,
-      unwrapped: recordsForWrapped.filter((r) => !r.wrapped).length,
+      wrapped: recordsForWrapped.filter((r) => r.v1WrapperState === "wrapped")
+        .length,
+      unwrapped: recordsForWrapped.filter(
+        (r) => r.v1WrapperState === "unwrapped",
+      ).length,
     };
 
     const recordsForMemoStats = baseRecords.filter((r) =>

@@ -1,157 +1,157 @@
-// src/services/rpc/fetchNameRecords.ts
-
-import { labelhash, namehash, normalize } from "viem/ens";
-import { type Address } from "viem";
+import { labelhash, namehash } from "viem/ens";
+import { zeroAddress } from "viem";
 import { publicClient } from "../../utils/client";
-import { MAINNET_CONTRACTS } from "../../config/contracts";
+import { MAINNET_CONTRACTS as contracts } from "../../config/contracts";
 import { GRACE_PERIOD_DURATION } from "../../config/constants";
 import { getFullUserData } from "../storage/userStore";
 import type { NameRecord } from "../../types/ensNames";
-
 import {
   ethRegistrarAbi,
-  ensRegistryAbi,
   ensNameWrapperAbi,
+  ensV2EthRegistryAbi,
 } from "../../wagmi-generated";
-import { deriveNameStatus } from "../../utils/ens";
+import { lifecycle, timestamp, V2_GRACE } from "../../utils/lifecycle";
 
 export async function fetchNameRecordsRPC(
   labels: string[],
 ): Promise<NameRecord[]> {
-  if (!labels || labels.length === 0) return [];
-
-  const userData = getFullUserData();
-  const metadata = userData.metadata;
-  const validLabels = labels.filter((l) => l && l.trim().length > 0);
-
-  if (validLabels.length === 0) return [];
-
-  // 构建 Multicall 请求
-  const contracts = [];
-
-  for (const label of validLabels) {
-    let normalized = label;
-    try {
-      normalized = normalize(label);
-    } catch {
-      continue;
-    }
-
-    const node = namehash(`${normalized}.eth`);
-    const labelHash = labelhash(normalized);
-    const labelHashId = BigInt(labelHash);
-    const nodeInt = BigInt(node);
-
-    // 1. Expiry (BaseRegistrar)
-    contracts.push({
-      address: MAINNET_CONTRACTS.ETH_REGISTRAR,
-      abi: ethRegistrarAbi,
-      functionName: "nameExpires",
-      args: [labelHashId],
+  const metadata = getFullUserData().metadata;
+  const records: NameRecord[] = labels.map((label) => ({
+    label,
+    namehash: namehash(label + ".eth"),
+    labelhash: labelhash(label),
+    length: label.length,
+    status: "Unknown",
+    registrationEligibility: "unknown",
+    protocol: "unknown",
+    v2State: "unknown",
+    v1WrapperState: "unknown",
+    dataSource: "rpc",
+    wrapped: false,
+    owner: null,
+    registeredTime: 0,
+    expiryTime: 0,
+    releaseTime: 0,
+    level: metadata[label]?.level || 0,
+    memo: metadata[label]?.memo || "",
+  }));
+  if (!records.length) return records;
+  try {
+    // Pin all chunks to one block so migration or re-registration cannot mix owners and expiries.
+    const block = await publicClient.getBlock({ blockTag: "latest" });
+    const now = Number(block.timestamp);
+    const calls = records.flatMap((r) => {
+      const args = [BigInt(r.labelhash)] as const;
+      return [
+        {
+          address: contracts.ENS_V2_ETH_REGISTRY,
+          abi: ensV2EthRegistryAbi,
+          functionName: "getState",
+          args,
+        },
+        {
+          address: contracts.ETH_REGISTRAR,
+          abi: ethRegistrarAbi,
+          functionName: "nameExpires",
+          args,
+        },
+        {
+          address: contracts.ETH_REGISTRAR,
+          abi: ethRegistrarAbi,
+          functionName: "ownerOf",
+          args,
+        },
+        {
+          address: contracts.ENS_NAME_WRAPPER,
+          abi: ensNameWrapperAbi,
+          functionName: "ownerOf",
+          args: [BigInt(r.namehash)],
+        },
+      ] as const;
     });
-
-    // 2. Registry Owner (ENS Registry)
-    contracts.push({
-      address: MAINNET_CONTRACTS.ENS_REGISTRY,
-      abi: ensRegistryAbi,
-      functionName: "owner",
-      args: [node],
+    const results = await publicClient.multicall({
+      contracts: calls,
+      blockNumber: block.number,
+      allowFailure: true,
     });
+    records.forEach((r, i) => {
+      const [state, legacyExpiry, holder, wrappedHolder] = results
+        .slice(4 * i, 4 * i + 4)
+        .map((result) => result.result);
+      if (!state || typeof state !== "object" || !("latestOwner" in state))
+        return;
+      const expiry = timestamp(state.expiry);
+      const latestOwner = state.latestOwner.toLowerCase();
+      if (state.status !== 0 && state.status !== 1 && state.status !== 2)
+        return;
+      // ETHRegistrar._checkGrace uses the registry status and raw slot expiry.
+      if (state.status !== 0) r.registrationEligibility = "ineligible";
+      else if (state.expiry === 0n || expiry > 0)
+        r.registrationEligibility =
+          now >= expiry + V2_GRACE ? "eligible" : "ineligible";
 
-    // 3. Wrapper Owner (NameWrapper)
-    contracts.push({
-      address: MAINNET_CONTRACTS.ENS_NAME_WRAPPER,
-      abi: ensNameWrapperAbi,
-      functionName: "ownerOf",
-      args: [nodeInt],
+      if (
+        state.status === 2 ||
+        (state.status === 0 && state.expiry > 0n && latestOwner !== zeroAddress)
+      ) {
+        r.protocol = "v2";
+        r.v2State = state.status === 2 ? "registered" : "absent";
+        r.status = lifecycle(expiry, V2_GRACE, now);
+        r.expiryTime = expiry;
+        r.releaseTime = expiry ? expiry + V2_GRACE : 0;
+        if (state.status === 2) {
+          r.owner = latestOwner === zeroAddress ? null : latestOwner;
+          r.tokenId = state.tokenId.toString();
+        }
+        return;
+      }
+      const reserved = state.status === 1;
+      r.v2State = reserved ? "reserved" : "absent";
+      if (typeof legacyExpiry !== "bigint" && !state.expiry) {
+        if (!reserved) r.registrationEligibility = "unknown";
+        return;
+      }
+      const v1Expiry = timestamp(legacyExpiry);
+      if (
+        !reserved &&
+        state.expiry > 0n &&
+        (!v1Expiry || v1Expiry + GRACE_PERIOD_DURATION !== expiry + V2_GRACE)
+      ) {
+        // An expired reservation still observes the registrar grace period.
+        r.status = lifecycle(expiry, V2_GRACE, now);
+        r.expiryTime = expiry;
+        r.releaseTime = expiry ? expiry + V2_GRACE : 0;
+      } else if (v1Expiry) {
+        r.protocol = "v1";
+        r.expiryTime = v1Expiry;
+        r.releaseTime = v1Expiry + GRACE_PERIOD_DURATION;
+        r.status = lifecycle(v1Expiry, GRACE_PERIOD_DURATION, now);
+        if (
+          (r.status === "Active" || r.status === "Grace") &&
+          typeof holder === "string" &&
+          holder !== zeroAddress
+        ) {
+          r.wrapped =
+            holder.toLowerCase() === contracts.ENS_NAME_WRAPPER.toLowerCase();
+          r.v1WrapperState = r.wrapped ? "wrapped" : "unwrapped";
+          const owner = r.wrapped ? wrappedHolder : holder;
+          r.owner =
+            typeof owner === "string" && owner !== zeroAddress
+              ? owner.toLowerCase()
+              : null;
+        }
+      } else if (
+        !reserved &&
+        state.expiry === 0n &&
+        (legacyExpiry === 0n ||
+          legacyExpiry === (1n << 64n) - 1n - BigInt(GRACE_PERIOD_DURATION))
+      ) {
+        // Graveyard cleanup can replace the legacy expiry with uint64.max minus grace.
+        r.status = "Available";
+      } else if (!reserved) r.registrationEligibility = "unknown";
     });
+  } catch {
+    console.warn("ENS RPC name lookup failed");
   }
-
-  // 执行请求
-  const results = await publicClient.multicall({
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    contracts: contracts as any, // 类型断言避免复杂的 viem 类型推导问题
-    allowFailure: true,
-  });
-
-  const records: NameRecord[] = [];
-  const CALLS_PER_ITEM = 3;
-
-  for (let i = 0; i < validLabels.length; i++) {
-    const label = validLabels[i];
-    const baseIndex = i * CALLS_PER_ITEM;
-
-    const expiryResult = results[baseIndex];
-    const ownerResult = results[baseIndex + 1];
-    const wrapperOwnerResult = results[baseIndex + 2];
-
-    // 本地元数据
-    const meta = metadata[label];
-    const memo = meta?.memo || "";
-    const level = meta?.level || 0;
-
-    // 基础计算
-    let normalized = label;
-    try {
-      normalized = normalize(label);
-    } catch {
-      /* ignore */
-    }
-    const nameHash = namehash(`${normalized}.eth`);
-    const labelHash = labelhash(normalized);
-
-    // 解析 Expiry
-    let expiryTime = 0;
-    if (expiryResult.status === "success") {
-      expiryTime = Number(expiryResult.result);
-    }
-
-    // 解析 Owner
-    let owner: string | null = null;
-    let isWrapped = false;
-
-    const registryOwner =
-      ownerResult.status === "success" ? (ownerResult.result as Address) : null;
-
-    const wrapperOwner =
-      wrapperOwnerResult.status === "success"
-        ? (wrapperOwnerResult.result as Address)
-        : null;
-
-    if (
-      registryOwner &&
-      registryOwner.toLowerCase() ===
-        MAINNET_CONTRACTS.ENS_NAME_WRAPPER.toLowerCase()
-    ) {
-      isWrapped = true;
-      owner = wrapperOwner ? wrapperOwner.toLowerCase() : null;
-    } else {
-      isWrapped = false;
-      owner = registryOwner ? registryOwner.toLowerCase() : null;
-    }
-
-    if (owner === "0x0000000000000000000000000000000000000000") {
-      owner = null;
-    }
-
-    const status = deriveNameStatus(expiryTime);
-
-    records.push({
-      label,
-      labelhash: labelHash,
-      namehash: nameHash,
-      length: label.length,
-      status,
-      wrapped: isWrapped,
-      owner,
-      registeredTime: 0, // RPC 无法获取
-      expiryTime,
-      releaseTime: expiryTime + GRACE_PERIOD_DURATION,
-      level,
-      memo,
-      ownerPrimaryName: undefined,
-    });
-  }
-
   return records;
 }

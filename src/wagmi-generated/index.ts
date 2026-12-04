@@ -1,54 +1,4 @@
-import {
-  createUseReadContract,
-  createUseWriteContract,
-  createUseSimulateContract,
-} from "wagmi/codegen";
-
-//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// BulkRenewal
-//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-/**
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x0735086b17D590c19907E88B6915ecDf47Fe8D88)
- */
-export const bulkRenewalAbi = [
-  {
-    type: "function",
-    inputs: [
-      { name: "labels", internalType: "string[]", type: "string[]" },
-      { name: "durations", internalType: "uint256[]", type: "uint256[]" },
-      { name: "referrer", internalType: "bytes32", type: "bytes32" },
-    ],
-    name: "renewAll",
-    outputs: [],
-    stateMutability: "payable",
-  },
-  {
-    type: "function",
-    inputs: [
-      { name: "labels", internalType: "string[]", type: "string[]" },
-      { name: "durations", internalType: "uint256[]", type: "uint256[]" },
-    ],
-    name: "rentPrice",
-    outputs: [{ name: "total", internalType: "uint256", type: "uint256" }],
-    stateMutability: "view",
-  },
-] as const;
-
-/**
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x0735086b17D590c19907E88B6915ecDf47Fe8D88)
- */
-export const bulkRenewalAddress = {
-  1: "0x0735086b17D590c19907E88B6915ecDf47Fe8D88",
-} as const;
-
-/**
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x0735086b17D590c19907E88B6915ecDf47Fe8D88)
- */
-export const bulkRenewalConfig = {
-  address: bulkRenewalAddress,
-  abi: bulkRenewalAbi,
-} as const;
+import { createUseReadContract } from "wagmi/codegen";
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // EnsNameWrapper
@@ -117,99 +67,27 @@ export const ensRegistryConfig = {
 } as const;
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// EthControllerV3
+// EnsV2EthRegistry
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547)
+ * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0xf60aba43e1f7f3dab1186ff03b561401c9df85e2)
  */
-export const ethControllerV3Abi = [
+export const ensV2EthRegistryAbi = [
   {
     type: "function",
-    inputs: [{ name: "label", internalType: "string", type: "string" }],
-    name: "available",
-    outputs: [{ name: "", internalType: "bool", type: "bool" }],
-    stateMutability: "view",
-  },
-  {
-    type: "function",
-    inputs: [{ name: "commitment", internalType: "bytes32", type: "bytes32" }],
-    name: "commit",
-    outputs: [],
-    stateMutability: "nonpayable",
-  },
-  {
-    type: "function",
-    inputs: [
-      {
-        name: "registration",
-        internalType: "struct IETHRegistrarController.Registration",
-        type: "tuple",
-        components: [
-          { name: "label", internalType: "string", type: "string" },
-          { name: "owner", internalType: "address", type: "address" },
-          { name: "duration", internalType: "uint256", type: "uint256" },
-          { name: "secret", internalType: "bytes32", type: "bytes32" },
-          { name: "resolver", internalType: "address", type: "address" },
-          { name: "data", internalType: "bytes[]", type: "bytes[]" },
-          { name: "reverseRecord", internalType: "uint8", type: "uint8" },
-          { name: "referrer", internalType: "bytes32", type: "bytes32" },
-        ],
-      },
-    ],
-    name: "makeCommitment",
-    outputs: [{ name: "commitment", internalType: "bytes32", type: "bytes32" }],
-    stateMutability: "pure",
-  },
-  {
-    type: "function",
-    inputs: [
-      {
-        name: "registration",
-        internalType: "struct IETHRegistrarController.Registration",
-        type: "tuple",
-        components: [
-          { name: "label", internalType: "string", type: "string" },
-          { name: "owner", internalType: "address", type: "address" },
-          { name: "duration", internalType: "uint256", type: "uint256" },
-          { name: "secret", internalType: "bytes32", type: "bytes32" },
-          { name: "resolver", internalType: "address", type: "address" },
-          { name: "data", internalType: "bytes[]", type: "bytes[]" },
-          { name: "reverseRecord", internalType: "uint8", type: "uint8" },
-          { name: "referrer", internalType: "bytes32", type: "bytes32" },
-        ],
-      },
-    ],
-    name: "register",
-    outputs: [],
-    stateMutability: "payable",
-  },
-  {
-    type: "function",
-    inputs: [
-      { name: "label", internalType: "string", type: "string" },
-      { name: "duration", internalType: "uint256", type: "uint256" },
-      { name: "referrer", internalType: "bytes32", type: "bytes32" },
-    ],
-    name: "renew",
-    outputs: [],
-    stateMutability: "payable",
-  },
-  {
-    type: "function",
-    inputs: [
-      { name: "label", internalType: "string", type: "string" },
-      { name: "duration", internalType: "uint256", type: "uint256" },
-    ],
-    name: "rentPrice",
+    inputs: [{ name: "anyId", type: "uint256" }],
+    name: "getState",
     outputs: [
       {
-        name: "price",
-        internalType: "struct IPriceOracle.Price",
+        name: "state",
         type: "tuple",
         components: [
-          { name: "base", internalType: "uint256", type: "uint256" },
-          { name: "premium", internalType: "uint256", type: "uint256" },
+          { name: "status", type: "uint8" },
+          { name: "expiry", type: "uint64" },
+          { name: "latestOwner", type: "address" },
+          { name: "tokenId", type: "uint256" },
+          { name: "resource", type: "uint256" },
         ],
       },
     ],
@@ -218,18 +96,18 @@ export const ethControllerV3Abi = [
 ] as const;
 
 /**
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547)
+ * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0xf60aba43e1f7f3dab1186ff03b561401c9df85e2)
  */
-export const ethControllerV3Address = {
-  1: "0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547",
+export const ensV2EthRegistryAddress = {
+  1: "0xf60aba43E1f7F3DAB1186Ff03B561401C9Df85E2",
 } as const;
 
 /**
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547)
+ * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0xf60aba43e1f7f3dab1186ff03b561401c9df85e2)
  */
-export const ethControllerV3Config = {
-  address: ethControllerV3Address,
-  abi: ethControllerV3Abi,
+export const ensV2EthRegistryConfig = {
+  address: ensV2EthRegistryAddress,
+  abi: ensV2EthRegistryAbi,
 } as const;
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -312,72 +190,6 @@ export const ethRegistrarConfig = {
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 /**
- * Wraps __{@link useReadContract}__ with `abi` set to __{@link bulkRenewalAbi}__
- *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x0735086b17D590c19907E88B6915ecDf47Fe8D88)
- */
-export const useReadBulkRenewal = /*#__PURE__*/ createUseReadContract({
-  abi: bulkRenewalAbi,
-  address: bulkRenewalAddress,
-});
-
-/**
- * Wraps __{@link useReadContract}__ with `abi` set to __{@link bulkRenewalAbi}__ and `functionName` set to `"rentPrice"`
- *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x0735086b17D590c19907E88B6915ecDf47Fe8D88)
- */
-export const useReadBulkRenewalRentPrice = /*#__PURE__*/ createUseReadContract({
-  abi: bulkRenewalAbi,
-  address: bulkRenewalAddress,
-  functionName: "rentPrice",
-});
-
-/**
- * Wraps __{@link useWriteContract}__ with `abi` set to __{@link bulkRenewalAbi}__
- *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x0735086b17D590c19907E88B6915ecDf47Fe8D88)
- */
-export const useWriteBulkRenewal = /*#__PURE__*/ createUseWriteContract({
-  abi: bulkRenewalAbi,
-  address: bulkRenewalAddress,
-});
-
-/**
- * Wraps __{@link useWriteContract}__ with `abi` set to __{@link bulkRenewalAbi}__ and `functionName` set to `"renewAll"`
- *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x0735086b17D590c19907E88B6915ecDf47Fe8D88)
- */
-export const useWriteBulkRenewalRenewAll = /*#__PURE__*/ createUseWriteContract(
-  {
-    abi: bulkRenewalAbi,
-    address: bulkRenewalAddress,
-    functionName: "renewAll",
-  },
-);
-
-/**
- * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link bulkRenewalAbi}__
- *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x0735086b17D590c19907E88B6915ecDf47Fe8D88)
- */
-export const useSimulateBulkRenewal = /*#__PURE__*/ createUseSimulateContract({
-  abi: bulkRenewalAbi,
-  address: bulkRenewalAddress,
-});
-
-/**
- * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link bulkRenewalAbi}__ and `functionName` set to `"renewAll"`
- *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x0735086b17D590c19907E88B6915ecDf47Fe8D88)
- */
-export const useSimulateBulkRenewalRenewAll =
-  /*#__PURE__*/ createUseSimulateContract({
-    abi: bulkRenewalAbi,
-    address: bulkRenewalAddress,
-    functionName: "renewAll",
-  });
-
-/**
  * Wraps __{@link useReadContract}__ with `abi` set to __{@link ensNameWrapperAbi}__
  *
  * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0xD4416b13d2b3a9aBae7AcD5D6C2BbDBE25686401)
@@ -422,142 +234,25 @@ export const useReadEnsRegistryOwner = /*#__PURE__*/ createUseReadContract({
 });
 
 /**
- * Wraps __{@link useReadContract}__ with `abi` set to __{@link ethControllerV3Abi}__
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link ensV2EthRegistryAbi}__
  *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547)
+ * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0xf60aba43e1f7f3dab1186ff03b561401c9df85e2)
  */
-export const useReadEthControllerV3 = /*#__PURE__*/ createUseReadContract({
-  abi: ethControllerV3Abi,
-  address: ethControllerV3Address,
+export const useReadEnsV2EthRegistry = /*#__PURE__*/ createUseReadContract({
+  abi: ensV2EthRegistryAbi,
+  address: ensV2EthRegistryAddress,
 });
 
 /**
- * Wraps __{@link useReadContract}__ with `abi` set to __{@link ethControllerV3Abi}__ and `functionName` set to `"available"`
+ * Wraps __{@link useReadContract}__ with `abi` set to __{@link ensV2EthRegistryAbi}__ and `functionName` set to `"getState"`
  *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547)
+ * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0xf60aba43e1f7f3dab1186ff03b561401c9df85e2)
  */
-export const useReadEthControllerV3Available =
+export const useReadEnsV2EthRegistryGetState =
   /*#__PURE__*/ createUseReadContract({
-    abi: ethControllerV3Abi,
-    address: ethControllerV3Address,
-    functionName: "available",
-  });
-
-/**
- * Wraps __{@link useReadContract}__ with `abi` set to __{@link ethControllerV3Abi}__ and `functionName` set to `"makeCommitment"`
- *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547)
- */
-export const useReadEthControllerV3MakeCommitment =
-  /*#__PURE__*/ createUseReadContract({
-    abi: ethControllerV3Abi,
-    address: ethControllerV3Address,
-    functionName: "makeCommitment",
-  });
-
-/**
- * Wraps __{@link useReadContract}__ with `abi` set to __{@link ethControllerV3Abi}__ and `functionName` set to `"rentPrice"`
- *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547)
- */
-export const useReadEthControllerV3RentPrice =
-  /*#__PURE__*/ createUseReadContract({
-    abi: ethControllerV3Abi,
-    address: ethControllerV3Address,
-    functionName: "rentPrice",
-  });
-
-/**
- * Wraps __{@link useWriteContract}__ with `abi` set to __{@link ethControllerV3Abi}__
- *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547)
- */
-export const useWriteEthControllerV3 = /*#__PURE__*/ createUseWriteContract({
-  abi: ethControllerV3Abi,
-  address: ethControllerV3Address,
-});
-
-/**
- * Wraps __{@link useWriteContract}__ with `abi` set to __{@link ethControllerV3Abi}__ and `functionName` set to `"commit"`
- *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547)
- */
-export const useWriteEthControllerV3Commit =
-  /*#__PURE__*/ createUseWriteContract({
-    abi: ethControllerV3Abi,
-    address: ethControllerV3Address,
-    functionName: "commit",
-  });
-
-/**
- * Wraps __{@link useWriteContract}__ with `abi` set to __{@link ethControllerV3Abi}__ and `functionName` set to `"register"`
- *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547)
- */
-export const useWriteEthControllerV3Register =
-  /*#__PURE__*/ createUseWriteContract({
-    abi: ethControllerV3Abi,
-    address: ethControllerV3Address,
-    functionName: "register",
-  });
-
-/**
- * Wraps __{@link useWriteContract}__ with `abi` set to __{@link ethControllerV3Abi}__ and `functionName` set to `"renew"`
- *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547)
- */
-export const useWriteEthControllerV3Renew =
-  /*#__PURE__*/ createUseWriteContract({
-    abi: ethControllerV3Abi,
-    address: ethControllerV3Address,
-    functionName: "renew",
-  });
-
-/**
- * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link ethControllerV3Abi}__
- *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547)
- */
-export const useSimulateEthControllerV3 =
-  /*#__PURE__*/ createUseSimulateContract({
-    abi: ethControllerV3Abi,
-    address: ethControllerV3Address,
-  });
-
-/**
- * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link ethControllerV3Abi}__ and `functionName` set to `"commit"`
- *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547)
- */
-export const useSimulateEthControllerV3Commit =
-  /*#__PURE__*/ createUseSimulateContract({
-    abi: ethControllerV3Abi,
-    address: ethControllerV3Address,
-    functionName: "commit",
-  });
-
-/**
- * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link ethControllerV3Abi}__ and `functionName` set to `"register"`
- *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547)
- */
-export const useSimulateEthControllerV3Register =
-  /*#__PURE__*/ createUseSimulateContract({
-    abi: ethControllerV3Abi,
-    address: ethControllerV3Address,
-    functionName: "register",
-  });
-
-/**
- * Wraps __{@link useSimulateContract}__ with `abi` set to __{@link ethControllerV3Abi}__ and `functionName` set to `"renew"`
- *
- * [__View Contract on Ethereum Etherscan__](https://etherscan.io/address/0x59E16fcCd424Cc24e280Be16E11Bcd56fb0CE547)
- */
-export const useSimulateEthControllerV3Renew =
-  /*#__PURE__*/ createUseSimulateContract({
-    abi: ethControllerV3Abi,
-    address: ethControllerV3Address,
-    functionName: "renew",
+    abi: ensV2EthRegistryAbi,
+    address: ensV2EthRegistryAddress,
+    functionName: "getState",
   });
 
 /**

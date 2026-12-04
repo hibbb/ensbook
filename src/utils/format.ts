@@ -25,8 +25,12 @@ export const zhCNTimeFormatter = new Intl.DateTimeFormat("zh-CN", {
  * 格式化时间戳为中文日期字符串
  */
 export const formatDate = (timestamp: number): string => {
-  if (!timestamp) return "-";
-  return zhCNTimeFormatter.format(new Date(timestamp * 1000));
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return "-";
+
+  const date = new Date(timestamp * 1000);
+  if (!Number.isFinite(date.getTime())) return "-";
+
+  return zhCNTimeFormatter.format(date);
 };
 
 /**

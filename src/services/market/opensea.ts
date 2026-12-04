@@ -1,29 +1,16 @@
 // src/services/market/opensea.ts
 
 import { formatUnits } from "viem";
-import { MAINNET_CONTRACTS } from "../../config/contracts";
 import {
   OPENSEA_API_BASE_URL,
   OPENSEA_API_KEY,
   OPENSEA_WEB_BASE_URL,
 } from "../../config/env";
-import { isRegistrable } from "../../utils/ens";
+import { currentAsset } from "../../utils/ens";
 import type { NameRecord } from "../../types/ensNames";
 import type { SimpleMarketData } from "../../types/marketData";
 
 const ALLOWED_CURRENCIES = ["ETH", "WETH", "USDC", "USDT", "DAI"];
-
-const getTokenId = (record: NameRecord): string => {
-  return record.wrapped
-    ? BigInt(record.namehash).toString()
-    : BigInt(record.labelhash).toString();
-};
-
-const getContract = (record: NameRecord): string => {
-  return record.wrapped
-    ? MAINNET_CONTRACTS.ENS_NAME_WRAPPER.toLowerCase()
-    : MAINNET_CONTRACTS.ETH_REGISTRAR.toLowerCase();
-};
 
 const getHeaders = () => {
   const headers: HeadersInit = {
@@ -85,9 +72,11 @@ export const openSeaRateLimiter = new RateLimiter();
 // ==========================================
 // 2. 单体查询逻辑
 // ==========================================
-async function fetchBestPrice(record: NameRecord, side: "listings" | "offers") {
-  const tokenId = getTokenId(record);
-  const contract = getContract(record);
+async function fetchBestPrice(
+  asset: NonNullable<ReturnType<typeof currentAsset>>,
+  side: "listings" | "offers",
+) {
+  const { tokenId, contract } = asset;
   const url = `${OPENSEA_API_BASE_URL}/${side}/collection/ens/nfts/${tokenId}/best`;
 
   try {
@@ -119,8 +108,7 @@ async function fetchBestPrice(record: NameRecord, side: "listings" | "offers") {
       currency: currency.toUpperCase(),
       url: `${OPENSEA_WEB_BASE_URL}/assets/ethereum/${contract}/${tokenId}`,
     };
-  } catch (e) {
-    console.log(e);
+  } catch {
     return null;
   }
 }
@@ -131,12 +119,13 @@ async function fetchBestPrice(record: NameRecord, side: "listings" | "offers") {
 export async function fetchSingleMarketData(
   record: NameRecord,
 ): Promise<SimpleMarketData | null> {
-  if (!OPENSEA_API_KEY || isRegistrable(record.status)) return null;
+  const asset = currentAsset(record);
+  if (!OPENSEA_API_KEY || record.protocol !== "v1" || !asset) return null;
 
   // 使用全局限流器包裹请求
   const [listing, offer] = await Promise.all([
-    openSeaRateLimiter.enqueue(() => fetchBestPrice(record, "listings")),
-    openSeaRateLimiter.enqueue(() => fetchBestPrice(record, "offers")),
+    openSeaRateLimiter.enqueue(() => fetchBestPrice(asset, "listings")),
+    openSeaRateLimiter.enqueue(() => fetchBestPrice(asset, "offers")),
   ]);
 
   if (!listing && !offer) return null;

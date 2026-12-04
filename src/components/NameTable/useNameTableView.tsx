@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import type { NameRecord } from "../../types/ensNames";
-import { isRenewable, isRegistrable } from "../../utils/ens";
+import { isRenewable, isRegistrationEligible } from "../../utils/ens";
 import type { SortField, SortConfig, FilterConfig } from "./types";
 import { processNameRecords } from "./utils";
 import { getViewState, saveViewState } from "../../services/storage/userStore";
@@ -96,7 +96,6 @@ export const useNameTableView = (
     };
   }, [getSavedState]);
 
-  // ... (isViewStateDirty, resetViewState, selectedLabels 等逻辑完全保持不变)
   const isViewStateDirty = useMemo(() => {
     const isSortDirty = (() => {
       if (sortConfig.direction === null && DEFAULT_SORT.direction === null) {
@@ -125,7 +124,6 @@ export const useNameTableView = (
     setFilterConfig(DEFAULT_FILTER);
   }, []);
 
-  const [selectedLabels, setSelectedLabels] = useState<Set<string>>(new Set());
   const baseRecords = useMemo(() => records || [], [records]);
 
   const passOthers = useCallback(
@@ -149,7 +147,8 @@ export const useNameTableView = (
 
       if (!exclude.includes("action")) {
         if (actionType === "renew" && !isRenewable(r.status)) return false;
-        if (actionType === "register" && !isRegistrable(r.status)) return false;
+        if (actionType === "register" && !isRegistrationEligible(r))
+          return false;
       }
 
       if (
@@ -160,8 +159,10 @@ export const useNameTableView = (
         return false;
 
       if (!exclude.includes("wrapped")) {
-        if (wrappedType === "wrapped" && !r.wrapped) return false;
-        if (wrappedType === "unwrapped" && r.wrapped) return false;
+        if (wrappedType === "wrapped" && r.v1WrapperState !== "wrapped")
+          return false;
+        if (wrappedType === "unwrapped" && r.v1WrapperState !== "unwrapped")
+          return false;
       }
 
       if (!exclude.includes("memo")) {
@@ -225,46 +226,12 @@ export const useNameTableView = (
     });
   }, []);
 
-  const toggleSelection = useCallback((label: string) => {
-    setSelectedLabels((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(label)) newSet.delete(label);
-      else newSet.add(label);
-      return newSet;
-    });
-  }, []);
-
-  const clearSelection = useCallback(() => setSelectedLabels(new Set()), []);
-
-  const toggleSelectAll = useCallback(() => {
-    const renewableInView = processedRecords.filter((r) =>
-      isRenewable(r.status),
-    );
-    if (renewableInView.length === 0) return;
-    const allSelected = renewableInView.every((r) =>
-      selectedLabels.has(r.label),
-    );
-    if (allSelected) {
-      clearSelection();
-    } else {
-      setSelectedLabels((prev) => {
-        const newSet = new Set(prev);
-        renewableInView.forEach((r) => newSet.add(r.label));
-        return newSet;
-      });
-    }
-  }, [processedRecords, selectedLabels, clearSelection]);
-
   return {
     processedRecords,
     sortConfig,
     filterConfig,
     handleSort,
     setFilterConfig,
-    selectedLabels,
-    toggleSelection,
-    toggleSelectAll,
-    clearSelection,
     statusCounts,
     actionCounts,
     nameCounts,

@@ -1,40 +1,71 @@
+import { normalize } from "viem/ens";
 // src/hooks/useEnsData.ts
 
 import { useQuery } from "@tanstack/react-query";
-import { fetchNameRecordsGraph } from "../services/graph/fetchNameRecords";
+import { fetchNameHistory } from "../services/graph/fetchNameRecords";
 import { fetchNameRecordsRPC } from "../services/rpc/fetchNameRecords";
 import { fetchLabels } from "../services/graph/fetchLabels";
 import type { ClassifiedInputs } from "../utils/parseInputs";
 import { ENS_COLLECTIONS } from "../config/collections";
+import { lifecycle } from "../utils/lifecycle";
+import { GRACE_PERIOD_DURATION } from "../config/constants";
 
-/**
- * Hook 1: 获取通用域名列表 (Home 页)
- * 🚀 升级：增加 RPC Fallback 机制
- */
+function normalizeLabels(labels: string[]) {
+  return Array.from(
+    new Set(
+      labels.flatMap((raw) => {
+        try {
+          const label = normalize(raw.trim()).replace(/\.eth$/, "");
+          return label && !label.includes(".") ? [label] : [];
+        } catch {
+          return [];
+        }
+      }),
+    ),
+  );
+}
+
+async function loadRecords(input: string[]) {
+  const labels = normalizeLabels(input);
+  const [records, history] = await Promise.all([
+    fetchNameRecordsRPC(labels),
+    fetchNameHistory(labels, AbortSignal.timeout(5000)),
+  ]);
+  return records.map((record) => {
+    const indexed = history.get(record.label);
+    if (!indexed) return record;
+    if (
+      record.v2State === "absent" &&
+      record.registrationEligibility === "eligible" &&
+      record.status === "Available" &&
+      indexed.v1 &&
+      !indexed.v2 &&
+      lifecycle(indexed.v1.expiryTime) === "Released"
+    ) {
+      return {
+        ...record,
+        protocol: "v1" as const,
+        status: "Released" as const,
+        ...indexed.v1,
+        releaseTime: indexed.v1.expiryTime + GRACE_PERIOD_DURATION,
+        owner: null,
+      };
+    }
+    const sameVersion =
+      record.protocol === "unknown" ? undefined : indexed[record.protocol];
+    return sameVersion && sameVersion.expiryTime === record.expiryTime
+      ? { ...record, registeredTime: sameVersion.registeredTime }
+      : record;
+  });
+}
+
 export function useNameRecords(labels: string[]) {
   return useQuery({
     queryKey: ["name-records", labels],
-    queryFn: async () => {
-      try {
-        // 1. 尝试 Graph，设置 5s 超时
-        const graphPromise = fetchNameRecordsGraph(labels);
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("Graph Timeout")), 5000),
-        );
-        return (await Promise.race([graphPromise, timeoutPromise])) as Awaited<
-          ReturnType<typeof fetchNameRecordsGraph>
-        >;
-      } catch (error) {
-        // 2. 失败则降级到 RPC
-        console.warn(
-          "⚠️ Graph failed/timeout, switching to RPC Fallback",
-          error,
-        );
-        return await fetchNameRecordsRPC(labels);
-      }
-    },
+    queryFn: () => loadRecords(labels),
     enabled: labels.length > 0,
     staleTime: 1000 * 30,
+    refetchInterval: 1000 * 30,
     placeholderData: (previousData, previousQuery) => {
       if (!previousData) return undefined;
       const previousLabels = previousQuery?.queryKey[1] as string[] | undefined;
@@ -59,25 +90,10 @@ export function useCollectionRecords(collectionId: string) {
 
   return useQuery({
     queryKey: ["collection-records", collectionId, labels.length],
-    queryFn: async () => {
-      try {
-        const graphPromise = fetchNameRecordsGraph(labels);
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("Graph Timeout")), 5000),
-        );
-        return (await Promise.race([graphPromise, timeoutPromise])) as Awaited<
-          ReturnType<typeof fetchNameRecordsGraph>
-        >;
-      } catch (error) {
-        console.warn(
-          `⚠️ Graph failed for ${collectionId}, switching to RPC`,
-          error,
-        );
-        return await fetchNameRecordsRPC(labels);
-      }
-    },
+    queryFn: () => loadRecords(labels),
     enabled: !!collection && labels.length > 0,
-    staleTime: 1000 * 60 * 5,
+    staleTime: 1000 * 30,
+    refetchInterval: 1000 * 30,
   });
 }
 
@@ -92,6 +108,7 @@ export function useEnsLabels(classifiedInputs: ClassifiedInputs) {
     queryKey: ["ens-labels", classifiedInputs],
     queryFn: () => fetchLabels(classifiedInputs),
     enabled: hasInputs,
-    staleTime: 1000 * 60 * 5,
+    staleTime: 1000 * 30,
+    refetchInterval: 1000 * 30,
   });
 }

@@ -45,8 +45,8 @@ const useResolveInput = (input: string | undefined) => {
           name: normalizedName,
         });
         return address;
-      } catch (error) {
-        console.error("Name resolution failed:", error);
+      } catch {
+        console.error("Name resolution failed:");
         return null;
       }
     },

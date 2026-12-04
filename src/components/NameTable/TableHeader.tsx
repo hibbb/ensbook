@@ -21,9 +21,6 @@ interface TableHeaderProps {
   isConnected: boolean;
   onBatchDelete?: (criteria: DeleteCriteria) => void;
   onAddToHome?: (record: NameRecord) => void;
-  isAllSelected?: boolean;
-  onToggleSelectAll?: () => void;
-  hasRenewable?: boolean;
   hasRecords?: boolean;
   uniqueStatuses?: string[];
   totalCount?: number;
@@ -55,9 +52,6 @@ export const TableHeader = ({
   filterConfig,
   onFilterChange,
   isConnected,
-  isAllSelected,
-  onToggleSelectAll,
-  hasRenewable,
   onBatchDelete,
   onAddToHome,
   uniqueStatuses,
@@ -135,10 +129,6 @@ export const TableHeader = ({
           <ActionHeader
             filterConfig={filterConfig}
             onFilterChange={onFilterChange}
-            isConnected={isConnected}
-            isAllSelected={isAllSelected}
-            hasRenewable={hasRenewable}
-            onToggleSelectAll={onToggleSelectAll}
             actionCounts={actionCounts}
             disabled={isControlsDisabled}
           />

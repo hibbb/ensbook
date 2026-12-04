@@ -19,13 +19,11 @@ if (!WALLET_CONNECT_PROJECT_ID) {
 // ----------------------------------------------------------------
 
 const subgraphApiKey = import.meta.env.VITE_SUBGRAPH_API_KEY;
-if (!subgraphApiKey) {
-  throw new Error("The VITE_SUBGRAPH_API_KEY environment variable is missing");
-}
-
 const ENS_SUBGRAPH_ID = "5XqPmWe6gjyrJtFn9cLy237i4cWw2j9HcUJEXsP5qGtH";
 
-export const SUBGRAPH_URL = `https://gateway-arbitrum.network.thegraph.com/api/${subgraphApiKey}/subgraphs/id/${ENS_SUBGRAPH_ID}`;
+export const SUBGRAPH_URL = subgraphApiKey
+  ? `https://gateway.thegraph.com/api/${subgraphApiKey}/subgraphs/id/${ENS_SUBGRAPH_ID}`
+  : undefined;
 
 // ----------------------------------------------------------------
 // 3. 市场与浏览器 (Market & Explorers)

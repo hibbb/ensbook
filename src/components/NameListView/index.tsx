@@ -1,6 +1,7 @@
+import { ReminderModal } from "../ReminderModal";
 // src/components/NameListView/index.tsx
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useAccount } from "wagmi";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -9,13 +10,10 @@ import type { DeleteCriteria } from "../NameTable/types";
 
 // Hooks
 import { useNameTableView } from "../NameTable/useNameTableView";
-import { useEnsActions } from "../../hooks/useEnsActions";
 import { useOptimisticLevelUpdate } from "../../hooks/useOptimisticLevelUpdate";
 
 // Components
 import { NameTable } from "../NameTable";
-import { FloatingBar } from "../FloatingBar";
-import { ActionModals } from "../ActionModals";
 
 // Services
 import { addToHome, getHomeLabels } from "../../services/storage/userStore";
@@ -55,7 +53,7 @@ export const NameListView = ({
   const tableView = useNameTableView(records, address, viewStateKey);
 
   // 2. 交易动作管理
-  const ensActions = useEnsActions();
+  const [reminder, setReminder] = useState<NameRecord | null>(null);
 
   // 3. 等级更新管理
   const updateLevel = useOptimisticLevelUpdate();
@@ -94,9 +92,6 @@ export const NameListView = ({
         filterConfig={tableView.filterConfig}
         onFilterChange={tableView.setFilterConfig}
         // 选择状态
-        selectedLabels={tableView.selectedLabels}
-        onToggleSelection={tableView.toggleSelection}
-        onToggleSelectAll={tableView.toggleSelectAll}
         // 统计数据
         totalRecordsCount={records?.length || 0}
         statusCounts={tableView.statusCounts}
@@ -110,10 +105,7 @@ export const NameListView = ({
         isViewStateDirty={tableView.isViewStateDirty}
         onResetViewState={tableView.resetViewState}
         // 交易动作
-        pendingLabels={ensActions.pendingLabels}
-        onRegister={ensActions.actions.onRegister}
-        onRenew={ensActions.actions.onRenew}
-        onReminder={ensActions.actions.onReminder}
+        onReminder={setReminder}
         // 等级更新
         onLevelChange={handleLevelChange}
         // 差异化配置
@@ -124,23 +116,10 @@ export const NameListView = ({
         onBatchDelete={onBatchDelete}
       />
 
-      <FloatingBar
-        selectedCount={tableView.selectedLabels.size}
-        isBusy={ensActions.isBusy}
-        isConnected={isConnected}
-        onBatchRenew={() =>
-          ensActions.actions.onBatchRenew(
-            tableView.selectedLabels,
-            records || [],
-            tableView.clearSelection,
-          )
-        }
-        onClearSelection={tableView.clearSelection}
-      />
-
-      <ActionModals
-        modalState={ensActions.modalState}
-        actions={ensActions.actions}
+      <ReminderModal
+        record={reminder}
+        isOpen={!!reminder}
+        onClose={() => setReminder(null)}
       />
     </>
   );

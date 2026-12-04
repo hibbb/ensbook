@@ -49,9 +49,9 @@ export async function fetchPrimaryNames(
           try {
             const name = await publicClient.getEnsName({ address });
             return { address, name };
-          } catch (error) {
+          } catch {
             // 单个失败不影响整批
-            console.warn(`[ENS] 解析失败 ${address}`, error);
+            console.warn(`[ENS] 解析失败 ${address}`);
             return { address, name: null };
           }
         }),
@@ -68,8 +68,8 @@ export async function fetchPrimaryNames(
       if (i < chunks.length - 1) {
         await delay(BATCH_CONFIG.RPC_DELAY_MS);
       }
-    } catch (batchError) {
-      console.error(`[ENS] 第 ${i + 1} 批次发生严重错误:`, batchError);
+    } catch {
+      console.error(`[ENS] 第 ${i + 1} 批次发生严重错误:`);
     }
   }
 

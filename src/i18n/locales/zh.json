@@ -243,11 +243,6 @@
       "copy_label": "复制标签",
       "copy_name": "复制域名",
       "ens_app_link": "点击前往 ENS APP 查看",
-      "meta_tooltip": "元数据详情",
-      "meta_title": "元数据",
-      "length": "长度",
-      "state": "状态",
-      "copy_full": "复制完整值",
       "delete_item": "删除 {{label}}.eth",
       "cannot_delete": "不可删除",
       "add_to_home": "将 {{label}}.eth 添加到首页"

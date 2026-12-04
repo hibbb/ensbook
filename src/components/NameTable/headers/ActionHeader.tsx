@@ -6,15 +6,10 @@ import type { FilterConfig } from "../types";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCheck } from "@fortawesome/free-solid-svg-icons";
 import { useTranslation } from "react-i18next";
-import { Tooltip } from "../../ui/Tooltip";
 
 interface ActionHeaderProps {
   filterConfig: FilterConfig;
   onFilterChange: (config: FilterConfig) => void;
-  isConnected: boolean;
-  isAllSelected?: boolean;
-  hasRenewable?: boolean;
-  onToggleSelectAll?: () => void;
   actionCounts?: { all: number; register: number; renew: number };
   disabled?: boolean;
 }
@@ -22,10 +17,6 @@ interface ActionHeaderProps {
 export const ActionHeader = ({
   filterConfig,
   onFilterChange,
-  isConnected,
-  isAllSelected,
-  hasRenewable,
-  onToggleSelectAll,
   actionCounts = { all: 0, register: 0, renew: 0 },
   disabled,
 }: ActionHeaderProps) => {
@@ -34,31 +25,6 @@ export const ActionHeader = ({
   return (
     <ThWrapper>
       <div className="flex items-center gap-2 whitespace-nowrap">
-        {onToggleSelectAll && (
-          <div className="flex items-center">
-            <Tooltip
-              content={
-                !isConnected
-                  ? t("common.connect_wallet")
-                  : !hasRenewable
-                    ? t("table.filter.no_renewable")
-                    : t("table.filter.select_all_renewable")
-              }
-            >
-              <input
-                type="checkbox"
-                disabled={!isConnected || !hasRenewable}
-                className={`w-4 h-4 rounded-md border-gray-400 text-link focus:ring-link/20 transition-all ${
-                  !isConnected || !hasRenewable
-                    ? "cursor-not-allowed bg-gray-200"
-                    : "cursor-pointer"
-                }`}
-                checked={isAllSelected}
-                onChange={onToggleSelectAll}
-              />
-            </Tooltip>
-          </div>
-        )}
         <div className="flex items-center gap-2">
           <span>{t("table.header.action")}</span>
           <FilterDropdown

@@ -26,14 +26,9 @@ export default defineConfig({
       address: { 1: MAINNET_CONTRACTS.ENS_NAME_WRAPPER },
     },
     {
-      name: "EthControllerV3",
-      abi: (await import("./src/abis/EthControllerV3.json")).default,
-      address: { 1: MAINNET_CONTRACTS.ETH_CONTROLLER_V3 },
-    },
-    {
-      name: "BulkRenewal",
-      abi: (await import("./src/abis/BulkRenewal.json")).default,
-      address: { 1: MAINNET_CONTRACTS.BULK_RENEWAL },
+      name: "EnsV2EthRegistry",
+      abi: (await import("./src/abis/EnsV2EthRegistry.json")).default,
+      address: { 1: MAINNET_CONTRACTS.ENS_V2_ETH_REGISTRY },
     },
     // --- Chainlink 价格喂价 ---
     {

@@ -1,10 +1,8 @@
 // src/utils/lookupProvider.ts
 
 import type { NameRecord } from "../types/ensNames";
-import { MAINNET_CONTRACTS } from "../config/contracts";
 import * as ensUtils from "./ens";
 import type { TFunction } from "i18next";
-import { getTokenId } from "./ens";
 import { ETHERSCAN_BASE_URL, OPENSEA_WEB_BASE_URL } from "../config/env";
 
 import web3bioIcon from "../assets/lookups/web3bio-dark.svg";
@@ -38,24 +36,24 @@ export const LOOKUP_LINKS: LookupItem[] = [
     key: "EtherScan",
     getLabel: (r, t) => t("lookup.etherscan", { label: r.label }),
     icon: etherscanIcon,
-    shouldShow: (r) => !ensUtils.isAvailable(r.status),
+    shouldShow: (r) => !!ensUtils.currentAsset(r),
     getLink: (r) => {
-      const contract = r.wrapped
-        ? MAINNET_CONTRACTS.ENS_NAME_WRAPPER
-        : MAINNET_CONTRACTS.ETH_REGISTRAR;
-      return `${ETHERSCAN_BASE_URL}/nft/${contract}/${getTokenId(r)}`;
+      const asset = ensUtils.currentAsset(r);
+      return asset
+        ? `${ETHERSCAN_BASE_URL}/nft/${asset.contract}/${asset.tokenId}`
+        : "";
     },
   },
   {
     key: "Opensea",
     getLabel: (r, t) => t("lookup.opensea", { label: r.label }),
     icon: openseaIcon,
-    shouldShow: (r) => !ensUtils.isAvailable(r.status),
+    shouldShow: (r) => !!ensUtils.currentAsset(r),
     getLink: (r) => {
-      const contract = r.wrapped
-        ? MAINNET_CONTRACTS.ENS_NAME_WRAPPER
-        : MAINNET_CONTRACTS.ETH_REGISTRAR;
-      return `${OPENSEA_WEB_BASE_URL}/assets/ethereum/${contract}/${getTokenId(r)}`;
+      const asset = ensUtils.currentAsset(r);
+      return asset
+        ? `${OPENSEA_WEB_BASE_URL}/assets/ethereum/${asset.contract}/${asset.tokenId}`
+        : "";
     },
   },
   {
