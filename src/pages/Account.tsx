@@ -1,6 +1,6 @@
 // src/pages/Account.tsx
 
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -23,6 +23,7 @@ import { NameListView } from "../components/NameListView"; // 🚀
 
 // Hooks & Services
 import { useNameRecords } from "../hooks/useEnsData";
+import { useOwnerPrimaryNames } from "../hooks/usePrimaryNames";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { fetchLabels } from "../services/graph/fetchLabels";
 import { publicClient } from "../utils/client";
@@ -120,20 +121,15 @@ export const Account = () => {
     toast.success(t("common.copy_success", { label }));
   };
 
-  const { displayName, fullNameToCopy } = useMemo(() => {
-    if (!input) return { displayName: "", fullNameToCopy: "" };
-    if (isAddress(input)) {
-      return {
-        displayName: truncateAddress(input),
-        fullNameToCopy: input,
-      };
-    }
-    const full = input.includes(".") ? input : `${input}.eth`;
-    return {
-      displayName: full,
-      fullNameToCopy: full,
-    };
-  }, [input]);
+  const primaryNames = useOwnerPrimaryNames(
+    resolvedAddress ? [resolvedAddress] : [],
+  );
+  const primaryName = resolvedAddress
+    ? primaryNames.get(resolvedAddress.toLowerCase())
+    : undefined;
+  const displayName =
+    primaryName || (resolvedAddress ? truncateAddress(resolvedAddress) : "—");
+  const fullNameToCopy = primaryName || resolvedAddress || "";
 
   const navigate = useNavigate();
   const handleBack = () => {
@@ -202,6 +198,7 @@ export const Account = () => {
             </span>
             <button
               onClick={() => handleCopy(fullNameToCopy, "Name")}
+              disabled={!fullNameToCopy}
               className="text-gray-400 hover:text-link transition-colors p-1"
               title="Copy Name"
             >
