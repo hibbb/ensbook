@@ -11,6 +11,8 @@ import openseaIcon from "../assets/lookups/opensea-dark.svg";
 import grailsIcon from "../assets/lookups/grails-light.png";
 import limoIcon from "../assets/lookups/limo-dark.svg";
 import dnsIcon from "../assets/lookups/dnssearch-dark.svg";
+import ensAppIcon from "../assets/lookups/ens-app-light.png";
+import ensExplorerIcon from "../assets/lookups/ens-explorer-light.png";
 
 /**
  * 外部链接项定义接口
@@ -24,6 +26,21 @@ interface LookupItem {
 }
 
 export const LOOKUP_LINKS: LookupItem[] = [
+  {
+    key: "ENSApp",
+    getLabel: (r, t) => t("lookup.ens_app", { label: r.label }),
+    icon: ensAppIcon,
+    shouldShow: () => true,
+    getLink: (r) => ensUtils.ensAppUrl(r.label),
+  },
+  {
+    key: "ENSExplorer",
+    getLabel: (r, t) => t("lookup.ens_explorer", { label: r.label }),
+    icon: ensExplorerIcon,
+    shouldShow: () => true,
+    getLink: (r) =>
+      `https://explorer.ens.domains/${encodeURIComponent(r.label)}.eth`,
+  },
   {
     key: "Web3bio",
     getLabel: (r, t) => t("lookup.web3bio", { label: r.label }),

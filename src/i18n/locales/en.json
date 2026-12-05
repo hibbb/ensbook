@@ -13,6 +13,7 @@
     "loading": "Loading...",
     "unknown": "Unknown",
     "copy_success": "Copied {{label}}",
+    "copy_failed": "Copy failed. Please try again.",
     "year": "Year",
     "day": "Day",
     "run_in_background": "Run in Background"
@@ -215,6 +216,7 @@
     },
     "cell": {
       "index_tooltip": "Click to toggle Marker",
+      "copy_name_hint": "Click to copy {{name}}",
       "owner_addr": "Owner Address",
       "primary_name": "Primary Name",
       "copy_addr": "Copy Address",
@@ -230,11 +232,8 @@
       "set_reminder": "Set Reminder",
       "register": "Register",
       "select_renew": "Select to renew",
-      "label": "Label",
-      "name": "Name",
-      "copy_label": "Copy Label",
-      "copy_name": "Copy Name",
-      "ens_app_link": "Click to view on ENS APP",
+      "collection_bip39": "BIP39: this name belongs to the standard mnemonic wordlist.",
+      "collection_999": "999 Club: three-digit names from 000 to 999.",
       "delete_item": "Delete {{label}}.eth",
       "cannot_delete": "Cannot delete",
       "add_to_home": "Add {{label}}.eth to Home"
@@ -313,6 +312,8 @@
     }
   },
   "lookup": {
+    "ens_app": "{{label}}.eth on ENS App",
+    "ens_explorer": "{{label}}.eth on ENS Explorer",
     "web3bio": "{{label}}.eth profile on Web3.bio",
     "etherscan": "{{label}}.eth records on Etherscan",
     "opensea": "{{label}}.eth on OpenSea",

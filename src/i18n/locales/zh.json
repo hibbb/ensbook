@@ -13,6 +13,7 @@
     "loading": "加载中...",
     "unknown": "未知",
     "copy_success": "已复制 {{label}}",
+    "copy_failed": "复制失败，请重试",
     "year": "年",
     "day": "天",
     "run_in_background": "在后台运行"
@@ -215,6 +216,7 @@
     },
     "cell": {
       "index_tooltip": "单击切换标记颜色",
+      "copy_name_hint": "单击复制 {{name}}",
       "owner_addr": "所有者地址",
       "primary_name": "主域名",
       "copy_addr": "复制地址",
@@ -230,11 +232,8 @@
       "set_reminder": "设置续费提醒",
       "register": "注册",
       "select_renew": "选择续费",
-      "label": "标签 (Label)",
-      "name": "域名 (Name)",
-      "copy_label": "复制标签",
-      "copy_name": "复制域名",
-      "ens_app_link": "点击前往 ENS APP 查看",
+      "collection_bip39": "BIP39：名称属于标准助记词词表。",
+      "collection_999": "999 Club：000–999 的三位数字名称。",
       "delete_item": "删除 {{label}}.eth",
       "cannot_delete": "不可删除",
       "add_to_home": "将 {{label}}.eth 添加到首页"
@@ -313,6 +312,8 @@
     }
   },
   "lookup": {
+    "ens_app": "在 ENS App 查看 {{label}}.eth",
+    "ens_explorer": "在 ENS Explorer 查看 {{label}}.eth",
     "web3bio": "在 Web3.bio 查看 {{label}}.eth",
     "etherscan": "在 Etherscan 查看 {{label}}.eth",
     "opensea": "在 OpenSea 查看 {{label}}.eth",
