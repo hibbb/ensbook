@@ -18,12 +18,8 @@ interface TableHeaderProps {
   onSort: (field: SortField) => void;
   filterConfig: FilterConfig;
   onFilterChange: (config: FilterConfig) => void;
-  isConnected: boolean;
   onBatchDelete?: (criteria: DeleteCriteria) => void;
   onAddToHome?: (record: NameRecord) => void;
-  isAllSelected?: boolean;
-  onToggleSelectAll?: () => void;
-  hasRenewable?: boolean;
   hasRecords?: boolean;
   uniqueStatuses?: string[];
   totalCount?: number;
@@ -34,16 +30,15 @@ interface TableHeaderProps {
     lengthCounts: Record<number, number>;
     availableLengths: number[];
     wrappedCounts: { all: number; wrapped: number; unwrapped: number };
+    protocolCounts: Record<FilterConfig["protocolType"], number>;
     memosCount?: number;
     memoTotal?: number;
   };
-  ownershipCounts?: { mine: number; others: number };
   levelCounts?: Record<number, number>;
   ownerCounts?: {
     count: number;
     label: string;
     address: string;
-    isMyself: boolean;
   }[];
   ownerStats?: { total: number; displayed: number };
   isOwnerColumnReadOnly?: boolean;
@@ -54,10 +49,6 @@ export const TableHeader = ({
   onSort,
   filterConfig,
   onFilterChange,
-  isConnected,
-  isAllSelected,
-  onToggleSelectAll,
-  hasRenewable,
   onBatchDelete,
   onAddToHome,
   uniqueStatuses,
@@ -68,10 +59,10 @@ export const TableHeader = ({
     lengthCounts: {},
     availableLengths: [],
     wrappedCounts: { all: 0, wrapped: 0, unwrapped: 0 },
+    protocolCounts: { all: 0, v1: 0, v2: 0, unknown: 0 },
     memosCount: 0,
     memoTotal: 0,
   },
-  ownershipCounts = { mine: 0, others: 0 },
   levelCounts = {},
   ownerCounts = [],
   ownerStats = { total: 0, displayed: 0 },
@@ -118,7 +109,6 @@ export const TableHeader = ({
           <OwnerHeader
             sortConfig={sortConfig}
             filterConfig={filterConfig}
-            isConnected={isConnected}
             onSort={onSort}
             onFilterChange={onFilterChange}
             ownerCounts={ownerCounts}
@@ -135,10 +125,6 @@ export const TableHeader = ({
           <ActionHeader
             filterConfig={filterConfig}
             onFilterChange={onFilterChange}
-            isConnected={isConnected}
-            isAllSelected={isAllSelected}
-            hasRenewable={hasRenewable}
-            onToggleSelectAll={onToggleSelectAll}
             actionCounts={actionCounts}
             disabled={isControlsDisabled}
           />
@@ -156,7 +142,6 @@ export const TableHeader = ({
             uniqueStatuses={uniqueStatuses}
             statusCounts={statusCounts}
             nameCounts={nameCounts}
-            ownershipCounts={ownershipCounts}
           />
         </th>
       </tr>

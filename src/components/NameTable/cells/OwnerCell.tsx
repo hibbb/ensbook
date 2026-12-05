@@ -89,8 +89,8 @@ export const OwnerCell = ({ record, disableLink }: OwnerCellProps) => {
     );
   };
 
-  // 优先使用 ENS 名称作为链接参数
-  const linkTarget = record.ownerPrimaryName || record.owner;
+  // The on-chain owner address remains authoritative if its primary name changes.
+  const linkTarget = record.owner;
   const displayText = record.ownerPrimaryName || truncateAddress(record.owner);
 
   return (

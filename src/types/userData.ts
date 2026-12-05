@@ -41,7 +41,6 @@ export interface PageViewState {
 export interface UserSettings {
   theme: "light" | "dark" | "system";
   locale: "zh" | "en";
-  defaultDuration: number;
   myCollectionSource: string;
   mineAsHomepage: boolean;
 }

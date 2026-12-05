@@ -1,8 +1,10 @@
 // src/hooks/usePremiumEthPrice.ts
 
 import { useMemo } from "react";
-// 引用您提供的 index.ts 中生成的 Hook
-import { useReadEthPriceFeedLatestAnswer } from "../wagmi-generated/index";
+import { useQuery } from "@tanstack/react-query";
+import { publicClient } from "../utils/client";
+import { ethPriceFeedAbi } from "../abis";
+import { MAINNET_CONTRACTS } from "../config/contracts";
 import { fetchPremiumPrice, isPremium } from "../utils/ens";
 import type { NameRecord } from "../types/ensNames";
 import { displayNumber } from "../utils/format";
@@ -19,11 +21,22 @@ export function usePremiumEthPrice(
   const shouldFetch = isPremium(status);
 
   // 2. 获取 ETH/USD 价格 (Chainlink Feed)
-  const { data: latestAnswer } = useReadEthPriceFeedLatestAnswer({
-    query: {
-      enabled: shouldFetch,
-      staleTime: 1000 * 60 * 5,
+  const { data: latestAnswer } = useQuery({
+    queryKey: ["eth-usd-price", 1, MAINNET_CONTRACTS.ETH_PRICE_FEED],
+    queryFn: async () => {
+      try {
+        return await publicClient.readContract({
+          address: MAINNET_CONTRACTS.ETH_PRICE_FEED,
+          abi: ethPriceFeedAbi,
+          functionName: "latestAnswer",
+        });
+      } catch {
+        throw new Error("ETH price lookup failed");
+      }
     },
+    enabled: shouldFetch,
+    staleTime: 1000 * 60 * 5,
+    retry: 1,
   });
 
   // 3. 派生状态：在渲染期间计算

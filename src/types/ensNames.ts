@@ -12,10 +12,23 @@ export interface NameRecord {
    * - Grace: 宽限期
    * - Premium: 溢价期
    * - Released: 已被释放
-   * - Available: 未注册 (明确确认未注册)
+   * - Available: 当前可注册，未确认历史注册时间
    * - Unknown: 状态未知 (网络错误或数据缺失)
    */
   status: "Active" | "Grace" | "Premium" | "Released" | "Available" | "Unknown";
+  /** Current registration eligibility, separate from lifecycle/history. */
+  registrationEligibility: "eligible" | "ineligible" | "unknown";
+  /** Protocol currently authoritative for this name. */
+  protocol: "v1" | "v2" | "unknown";
+  /** ENSv1 wrapper state; independent from protocol version. */
+  v1WrapperState: "wrapped" | "unwrapped" | "unknown";
+  /** ENSv2 ETH Registry state. RESERVED names still use ENSv1 continuity. */
+  v2State: "registered" | "reserved" | "absent" | "unknown";
+  /** Source used for the current record. */
+  dataSource: "graph" | "rpc" | "local";
+  /** Block shared by lifecycle and subsequent ownership reads. Decimal string. */
+  blockNumber?: string;
+  tokenId?: string; // Current ENSv2 Registry NFT
   wrapped: boolean;
   owner: string | null;
   ownerPrimaryName?: string;

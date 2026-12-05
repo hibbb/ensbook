@@ -1,48 +1,52 @@
-// src/utils/ens.ts
-import { type Hex, toHex } from "viem";
-import { normalize } from "viem/ens";
 import type { NameRecord } from "../types/ensNames";
-import i18n from "../i18n/config";
-import {
-  GRACE_PERIOD_DURATION,
-  PREMIUM_PERIOD_DURATION,
-} from "../config/constants";
+import { MAINNET_CONTRACTS } from "../config/contracts";
 
-export function parseLabel(rawLabel: string): string {
-  try {
-    return normalize(rawLabel).replace(/\.eth$/, "");
-  } catch (error) {
-    throw new Error(
-      i18n.t("utils.ens.invalid_format", { message: (error as Error).message }),
-    );
+export const ensAppUrl = (
+  label: string,
+  page?: "register" | "renew" | "renew-v1",
+) =>
+  `https://app.ens.domains/${page ? `${page}/` : ""}${encodeURIComponent(label)}.eth`;
+
+export function ensActionUrl(
+  record: Pick<
+    NameRecord,
+    "label" | "protocol" | "status" | "registrationEligibility"
+  >,
+): string | null {
+  if (isRenewable(record.status)) {
+    if (record.protocol === "v1") return ensAppUrl(record.label, "renew-v1");
+    if (record.protocol === "v2") return ensAppUrl(record.label, "renew");
+    // Let the official name page route renewal when the protocol is unknown.
+    return ensAppUrl(record.label);
   }
+  return isRegistrationEligible(record)
+    ? ensAppUrl(record.label, "register")
+    : null;
 }
 
-export const getTokenId = (
-  record: Pick<NameRecord, "wrapped" | "namehash" | "labelhash">,
-): string => {
-  const hex = record.wrapped ? record.namehash : record.labelhash;
-  return BigInt(hex).toString();
-};
-
-export function generateSecret(): Hex {
-  const randomValues = crypto.getRandomValues(new Uint8Array(32));
-  return toHex(randomValues) as unknown as Hex;
-}
-
-export function deriveNameStatus(
-  expiryTimestamp: number,
-): NameRecord["status"] {
-  if (!expiryTimestamp || expiryTimestamp === 0) return "Available";
-
-  const currentTimestamp = Math.floor(Date.now() / 1000);
-  const graceEnd = expiryTimestamp + GRACE_PERIOD_DURATION;
-  const premiumEnd = graceEnd + PREMIUM_PERIOD_DURATION;
-
-  if (currentTimestamp <= expiryTimestamp) return "Active";
-  if (currentTimestamp <= graceEnd) return "Grace";
-  if (currentTimestamp <= premiumEnd) return "Premium";
-  return "Released";
+export function currentAsset(record: NameRecord) {
+  if (!isRenewable(record.status)) return null;
+  if (
+    record.protocol === "v2" &&
+    record.v2State === "registered" &&
+    record.tokenId
+  ) {
+    return {
+      contract: MAINNET_CONTRACTS.ENS_V2_ETH_REGISTRY,
+      tokenId: record.tokenId,
+    };
+  }
+  if (record.protocol !== "v1" || record.v1WrapperState === "unknown")
+    return null;
+  const wrapped = record.v1WrapperState === "wrapped";
+  const hex = wrapped ? record.namehash : record.labelhash;
+  if (!/^0x[0-9a-f]{64}$/i.test(hex)) return null;
+  return {
+    contract: wrapped
+      ? MAINNET_CONTRACTS.ENS_NAME_WRAPPER
+      : MAINNET_CONTRACTS.ETH_REGISTRAR,
+    tokenId: BigInt(hex).toString(),
+  };
 }
 
 export const isActive = (status?: string) => status === "Active";
@@ -54,8 +58,10 @@ export const isAvailable = (status?: string) => status === "Available";
 export const isRenewable = (status?: string) =>
   status === "Active" || status === "Grace";
 
-export const isRegistrable = (status?: string) =>
-  status === "Available" || status === "Released" || status === "Premium";
+export const isRegistrationEligible = (
+  record: Pick<NameRecord, "status" | "registrationEligibility">,
+) =>
+  record.status !== "Unknown" && record.registrationEligibility === "eligible";
 
 export const fetchPremiumPrice = (
   releaseTime: number,

@@ -8,7 +8,6 @@ import { SkeletonRow } from "./SkeletonRow";
 import { Pagination } from "../ui/Pagination";
 import { ViewStateReset } from "./ViewStateReset";
 import { usePrimaryNames } from "../../hooks/usePrimaryNames";
-import { isRenewable } from "../../utils/ens";
 import type { NameRecord } from "../../types/ensNames";
 import type {
   SortField,
@@ -22,21 +21,16 @@ import { ITEMS_PER_PAGE } from "../../config/constants";
 interface NameTableProps {
   records: NameRecord[] | undefined | null;
   isLoading: boolean;
-  isConnected: boolean;
+  loadingLabels?: ReadonlySet<string>;
+  ownerLoadingLabels?: ReadonlySet<string>;
   sortConfig: SortConfig;
   onSort: (field: SortField) => void;
   filterConfig: FilterConfig;
   onFilterChange: (config: FilterConfig) => void;
   onDelete?: (record: NameRecord) => void;
   onAddToHome?: (record: NameRecord) => void;
-  onRegister?: (record: NameRecord) => void;
-  onRenew?: (record: NameRecord) => void;
   onReminder?: (record: NameRecord) => void;
-  selectedLabels?: Set<string>;
-  onToggleSelection?: (label: string) => void;
-  onToggleSelectAll?: () => void;
   skeletonRows?: number;
-  pendingLabels?: Set<string>;
   totalRecordsCount?: number;
   statusCounts?: Record<string, number>;
   actionCounts?: { all: number; register: number; renew: number };
@@ -45,10 +39,10 @@ interface NameTableProps {
     lengthCounts: Record<number, number>;
     availableLengths: number[];
     wrappedCounts: { all: number; wrapped: number; unwrapped: number };
+    protocolCounts: Record<FilterConfig["protocolType"], number>;
     memosCount?: number;
     memoTotal?: number;
   };
-  ownershipCounts?: { mine: number; others: number };
   levelCounts?: Record<number, number>;
   isViewStateDirty?: boolean;
   onResetViewState?: () => void;
@@ -57,7 +51,6 @@ interface NameTableProps {
     count: number;
     label: string;
     address: string;
-    isMyself: boolean;
   }[];
   ownerStats?: { total: number; displayed: number };
   isOwnerColumnReadOnly?: boolean;
@@ -98,31 +91,13 @@ const NameTableComponent = (props: NameTableProps) => {
 
   const displayRecords = usePrimaryNames(paginatedBasicRecords);
 
-  const isDataStale =
-    displayRecords &&
-    displayRecords.length > 0 &&
-    paginatedBasicRecords.length > 0 &&
-    displayRecords[0].label !== paginatedBasicRecords[0].label;
-
-  const isResolvingPage =
-    safeRecords.length > 0 && (!displayRecords || isDataStale);
-
-  const showSkeleton = props.isLoading || isResolvingPage;
+  // Once names are known, keep their rows visible during all background work.
+  const showSkeleton = props.isLoading && safeRecords.length === 0;
   const skeletonCount = props.skeletonRows || 8;
-
-  const ownershipCounts = props.ownershipCounts || { mine: 0, others: 0 };
-
-  const renewableRecords = safeRecords.filter((r) => isRenewable(r.status));
-  const hasRenewableRecords = renewableRecords.length > 0;
 
   const statusSet = new Set<string>();
   safeRecords.forEach((r) => statusSet.add(r.status));
   const uniqueStatuses = Array.from(statusSet).sort();
-
-  const isAllSelected =
-    hasRenewableRecords &&
-    props.selectedLabels &&
-    renewableRecords.every((r) => props.selectedLabels?.has(r.label));
 
   // 1. 明确判断是否显示分页
   // 分页显示的条件是：非 Loading 状态 且 数据量大于一页
@@ -147,10 +122,6 @@ const NameTableComponent = (props: NameTableProps) => {
             onSort={props.onSort}
             filterConfig={props.filterConfig}
             onFilterChange={props.onFilterChange}
-            isConnected={props.isConnected}
-            isAllSelected={!!isAllSelected}
-            onToggleSelectAll={props.onToggleSelectAll}
-            hasRenewable={hasRenewableRecords}
             hasRecords={safeRecords.length > 0}
             onBatchDelete={props.onBatchDelete}
             onAddToHome={props.onAddToHome}
@@ -160,7 +131,6 @@ const NameTableComponent = (props: NameTableProps) => {
             statusCounts={props.statusCounts}
             actionCounts={props.actionCounts}
             nameCounts={props.nameCounts}
-            ownershipCounts={ownershipCounts}
             levelCounts={props.levelCounts}
             ownerCounts={props.ownerCounts}
             ownerStats={props.ownerStats}
@@ -176,17 +146,13 @@ const NameTableComponent = (props: NameTableProps) => {
                 <TableRow
                   key={r.namehash}
                   record={r}
+                  isLoading={props.loadingLabels?.has(r.label)}
+                  isOwnerLoading={props.ownerLoadingLabels?.has(r.label)}
                   index={i + (currentPage - 1) * pageSize}
                   now={now}
-                  isConnected={props.isConnected}
                   onDelete={props.onDelete}
                   onAddToHome={props.onAddToHome}
-                  isSelected={props.selectedLabels?.has(r.label)}
-                  onToggleSelection={props.onToggleSelection}
-                  onRegister={props.onRegister}
-                  onRenew={props.onRenew}
                   onReminder={props.onReminder}
-                  isPending={props.pendingLabels?.has(r.label)}
                   onLevelChange={props.onLevelChange}
                   isOwnerColumnReadOnly={props.isOwnerColumnReadOnly}
                   showCollectionTags={props.showCollectionTags}
@@ -218,7 +184,6 @@ const NameTableComponent = (props: NameTableProps) => {
       <ViewStateReset
         isVisible={!!props.isViewStateDirty}
         onReset={props.onResetViewState || (() => {})}
-        hasSelection={!!(props.selectedLabels && props.selectedLabels.size > 0)}
         totalCount={props.totalRecordsCount ?? safeRecords.length}
         filteredCount={safeRecords.length}
       />

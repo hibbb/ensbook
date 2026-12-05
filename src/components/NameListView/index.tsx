@@ -1,7 +1,7 @@
+import { ReminderModal } from "../ReminderModal";
 // src/components/NameListView/index.tsx
 
-import { useCallback } from "react";
-import { useAccount } from "wagmi";
+import { useCallback, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { NameRecord } from "../../types/ensNames";
@@ -9,13 +9,10 @@ import type { DeleteCriteria } from "../NameTable/types";
 
 // Hooks
 import { useNameTableView } from "../NameTable/useNameTableView";
-import { useEnsActions } from "../../hooks/useEnsActions";
 import { useOptimisticLevelUpdate } from "../../hooks/useOptimisticLevelUpdate";
 
 // Components
 import { NameTable } from "../NameTable";
-import { FloatingBar } from "../FloatingBar";
-import { ActionModals } from "../ActionModals";
 
 // Services
 import { addToHome, getHomeLabels } from "../../services/storage/userStore";
@@ -24,6 +21,10 @@ interface NameListViewProps {
   // 1. 数据源
   records: NameRecord[] | undefined;
   isLoading: boolean;
+  loadingLabels?: ReadonlySet<string>;
+  ownerLoadingLabels?: ReadonlySet<string>;
+  queryFailed?: boolean;
+  onRetry?: () => void;
 
   // 2. 视图状态 Key (必填)
   viewStateKey: string;
@@ -41,6 +42,10 @@ interface NameListViewProps {
 export const NameListView = ({
   records,
   isLoading,
+  loadingLabels,
+  ownerLoadingLabels,
+  queryFailed = false,
+  onRetry,
   viewStateKey,
   showCollectionTags = true,
   isOwnerColumnReadOnly = false,
@@ -48,14 +53,13 @@ export const NameListView = ({
   onDelete,
   onBatchDelete,
 }: NameListViewProps) => {
-  const { address, isConnected } = useAccount();
   const { t } = useTranslation();
 
   // 1. 视图状态管理 (传入 viewStateKey)
-  const tableView = useNameTableView(records, address, viewStateKey);
+  const tableView = useNameTableView(records, viewStateKey);
 
   // 2. 交易动作管理
-  const ensActions = useEnsActions();
+  const [reminder, setReminder] = useState<NameRecord | null>(null);
 
   // 3. 等级更新管理
   const updateLevel = useOptimisticLevelUpdate();
@@ -83,20 +87,31 @@ export const NameListView = ({
 
   return (
     <>
+      {queryFailed && (
+        <div
+          role="alert"
+          className="mb-4 flex items-center gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        >
+          <span>{t("common.query_failed")}</span>
+          {onRetry && (
+            <button type="button" onClick={onRetry} className="text-link">
+              {t("common.retry")}
+            </button>
+          )}
+        </div>
+      )}
       <NameTable
         // 数据与加载状态
         records={tableView.processedRecords}
         isLoading={isLoading}
-        isConnected={isConnected}
+        loadingLabels={loadingLabels}
+        ownerLoadingLabels={ownerLoadingLabels}
         // 视图状态
         sortConfig={tableView.sortConfig}
         onSort={tableView.handleSort}
         filterConfig={tableView.filterConfig}
         onFilterChange={tableView.setFilterConfig}
         // 选择状态
-        selectedLabels={tableView.selectedLabels}
-        onToggleSelection={tableView.toggleSelection}
-        onToggleSelectAll={tableView.toggleSelectAll}
         // 统计数据
         totalRecordsCount={records?.length || 0}
         statusCounts={tableView.statusCounts}
@@ -105,15 +120,11 @@ export const NameListView = ({
         levelCounts={tableView.levelCounts}
         ownerCounts={tableView.ownerCounts}
         ownerStats={tableView.ownerStats}
-        ownershipCounts={tableView.ownershipCounts}
         // 视图重置
         isViewStateDirty={tableView.isViewStateDirty}
         onResetViewState={tableView.resetViewState}
         // 交易动作
-        pendingLabels={ensActions.pendingLabels}
-        onRegister={ensActions.actions.onRegister}
-        onRenew={ensActions.actions.onRenew}
-        onReminder={ensActions.actions.onReminder}
+        onReminder={setReminder}
         // 等级更新
         onLevelChange={handleLevelChange}
         // 差异化配置
@@ -124,23 +135,10 @@ export const NameListView = ({
         onBatchDelete={onBatchDelete}
       />
 
-      <FloatingBar
-        selectedCount={tableView.selectedLabels.size}
-        isBusy={ensActions.isBusy}
-        isConnected={isConnected}
-        onBatchRenew={() =>
-          ensActions.actions.onBatchRenew(
-            tableView.selectedLabels,
-            records || [],
-            tableView.clearSelection,
-          )
-        }
-        onClearSelection={tableView.clearSelection}
-      />
-
-      <ActionModals
-        modalState={ensActions.modalState}
-        actions={ensActions.actions}
+      <ReminderModal
+        record={reminder}
+        isOpen={!!reminder}
+        onClose={() => setReminder(null)}
       />
     </>
   );

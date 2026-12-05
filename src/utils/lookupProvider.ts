@@ -1,19 +1,18 @@
 // src/utils/lookupProvider.ts
 
 import type { NameRecord } from "../types/ensNames";
-import { MAINNET_CONTRACTS } from "../config/contracts";
 import * as ensUtils from "./ens";
 import type { TFunction } from "i18next";
-import { getTokenId } from "./ens";
 import { ETHERSCAN_BASE_URL, OPENSEA_WEB_BASE_URL } from "../config/env";
 
 import web3bioIcon from "../assets/lookups/web3bio-dark.svg";
 import etherscanIcon from "../assets/lookups/etherscan-dark.svg";
 import openseaIcon from "../assets/lookups/opensea-dark.svg";
-import envisionIcon from "../assets/lookups/vision-light.svg";
 import grailsIcon from "../assets/lookups/grails-light.png";
 import limoIcon from "../assets/lookups/limo-dark.svg";
 import dnsIcon from "../assets/lookups/dnssearch-dark.svg";
+import ensAppIcon from "../assets/lookups/ens-app-light.png";
+import ensExplorerIcon from "../assets/lookups/ens-explorer-light.png";
 
 /**
  * 外部链接项定义接口
@@ -28,6 +27,21 @@ interface LookupItem {
 
 export const LOOKUP_LINKS: LookupItem[] = [
   {
+    key: "ENSApp",
+    getLabel: (r, t) => t("lookup.ens_app", { label: r.label }),
+    icon: ensAppIcon,
+    shouldShow: () => true,
+    getLink: (r) => ensUtils.ensAppUrl(r.label),
+  },
+  {
+    key: "ENSExplorer",
+    getLabel: (r, t) => t("lookup.ens_explorer", { label: r.label }),
+    icon: ensExplorerIcon,
+    shouldShow: () => true,
+    getLink: (r) =>
+      `https://explorer.ens.domains/${encodeURIComponent(r.label)}.eth`,
+  },
+  {
     key: "Web3bio",
     getLabel: (r, t) => t("lookup.web3bio", { label: r.label }),
     icon: web3bioIcon,
@@ -38,32 +52,25 @@ export const LOOKUP_LINKS: LookupItem[] = [
     key: "EtherScan",
     getLabel: (r, t) => t("lookup.etherscan", { label: r.label }),
     icon: etherscanIcon,
-    shouldShow: (r) => !ensUtils.isAvailable(r.status),
+    shouldShow: (r) => !!ensUtils.currentAsset(r),
     getLink: (r) => {
-      const contract = r.wrapped
-        ? MAINNET_CONTRACTS.ENS_NAME_WRAPPER
-        : MAINNET_CONTRACTS.ETH_REGISTRAR;
-      return `${ETHERSCAN_BASE_URL}/nft/${contract}/${getTokenId(r)}`;
+      const asset = ensUtils.currentAsset(r);
+      return asset
+        ? `${ETHERSCAN_BASE_URL}/nft/${asset.contract}/${asset.tokenId}`
+        : "";
     },
   },
   {
     key: "Opensea",
     getLabel: (r, t) => t("lookup.opensea", { label: r.label }),
     icon: openseaIcon,
-    shouldShow: (r) => !ensUtils.isAvailable(r.status),
+    shouldShow: (r) => !!ensUtils.currentAsset(r),
     getLink: (r) => {
-      const contract = r.wrapped
-        ? MAINNET_CONTRACTS.ENS_NAME_WRAPPER
-        : MAINNET_CONTRACTS.ETH_REGISTRAR;
-      return `${OPENSEA_WEB_BASE_URL}/assets/ethereum/${contract}/${getTokenId(r)}`;
+      const asset = ensUtils.currentAsset(r);
+      return asset
+        ? `${OPENSEA_WEB_BASE_URL}/assets/ethereum/${asset.contract}/${asset.tokenId}`
+        : "";
     },
-  },
-  {
-    key: "ENSVision",
-    getLabel: (r, t) => t("lookup.vision", { label: r.label }),
-    icon: envisionIcon,
-    shouldShow: (r) => !ensUtils.isAvailable(r.status),
-    getLink: (r) => `https://ensvision.com/name/${r.label}.eth`,
   },
   {
     key: "Grails",

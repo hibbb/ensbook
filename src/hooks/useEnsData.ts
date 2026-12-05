@@ -1,84 +1,284 @@
+import { normalize } from "viem/ens";
 // src/hooks/useEnsData.ts
 
-import { useQuery } from "@tanstack/react-query";
-import { fetchNameRecordsGraph } from "../services/graph/fetchNameRecords";
-import { fetchNameRecordsRPC } from "../services/rpc/fetchNameRecords";
+import { useMemo } from "react";
+import {
+  useQuery,
+  useQueryClient,
+  type RefetchOptions,
+} from "@tanstack/react-query";
+import { fetchNameHistory } from "../services/graph/fetchNameRecords";
+import {
+  fetchNameRecordsRPC,
+  fetchNameOwnersRPC,
+  type NameOwnership,
+} from "../services/rpc/fetchNameRecords";
 import { fetchLabels } from "../services/graph/fetchLabels";
 import type { ClassifiedInputs } from "../utils/parseInputs";
 import { ENS_COLLECTIONS } from "../config/collections";
+import { lifecycle } from "../utils/lifecycle";
+import {
+  ENS_LABELS_QUERY_VERSION,
+  ENS_RECORDS_QUERY_VERSION,
+  GRACE_PERIOD_DURATION,
+} from "../config/constants";
+import { SUBGRAPH_URL } from "../config/env";
+import { getFullUserData } from "../services/storage/userStore";
+import { createNameRecord } from "../utils/nameRecords";
+import type { NameRecord } from "../types/ensNames";
+import type { NameHistory } from "../services/graph/fetchNameRecords";
 
-/**
- * Hook 1: 获取通用域名列表 (Home 页)
- * 🚀 升级：增加 RPC Fallback 机制
- */
-export function useNameRecords(labels: string[]) {
-  return useQuery({
-    queryKey: ["name-records", labels],
-    queryFn: async () => {
-      try {
-        // 1. 尝试 Graph，设置 5s 超时
-        const graphPromise = fetchNameRecordsGraph(labels);
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("Graph Timeout")), 5000),
-        );
-        return (await Promise.race([graphPromise, timeoutPromise])) as Awaited<
-          ReturnType<typeof fetchNameRecordsGraph>
-        >;
-      } catch (error) {
-        // 2. 失败则降级到 RPC
-        console.warn(
-          "⚠️ Graph failed/timeout, switching to RPC Fallback",
-          error,
-        );
-        return await fetchNameRecordsRPC(labels);
-      }
+function normalizeLabels(labels: string[]) {
+  return Array.from(
+    new Set(
+      labels.flatMap((raw) => {
+        try {
+          const label = normalize(raw.trim()).replace(/\.eth$/, "");
+          return label && !label.includes(".") ? [label] : [];
+        } catch {
+          return [];
+        }
+      }),
+    ),
+  );
+}
+
+function enrichHistory(record: NameRecord, indexed?: NameHistory): NameRecord {
+  if (!indexed || record.dataSource === "local") return record;
+  if (
+    record.v2State === "absent" &&
+    record.registrationEligibility === "eligible" &&
+    record.status === "Available" &&
+    indexed.v1 &&
+    !indexed.v2 &&
+    lifecycle(indexed.v1.expiryTime) === "Released"
+  ) {
+    return {
+      ...record,
+      protocol: "v1" as const,
+      status: "Released" as const,
+      ...indexed.v1,
+      releaseTime: indexed.v1.expiryTime + GRACE_PERIOD_DURATION,
+      owner: null,
+    };
+  }
+  const sameVersion =
+    record.protocol === "unknown" ? undefined : indexed[record.protocol];
+  return sameVersion && sameVersion.expiryTime === record.expiryTime
+    ? { ...record, registeredTime: sameVersion.registeredTime }
+    : record;
+}
+
+function useRecords(input: string[], scope: string[]) {
+  const labels = useMemo(() => normalizeLabels(input), [input]);
+  const queryClient = useQueryClient();
+
+  // Reuse matching names when changing lists/pages, including after a failed
+  // append request. Never store local placeholders as successful RPC results.
+  const cachedRecords = useMemo(() => {
+    const wanted = new Set(labels);
+    const records = new Map<string, NameRecord>();
+    const queries = [
+      ...queryClient.getQueryCache().findAll({ queryKey: ["name-records"] }),
+      ...queryClient
+        .getQueryCache()
+        .findAll({ queryKey: ["collection-records"] }),
+    ].sort((a, b) => a.state.dataUpdatedAt - b.state.dataUpdatedAt);
+    for (const query of queries) {
+      const data = query.state.data as NameRecord[] | undefined;
+      data?.forEach((record) => {
+        if (wanted.has(record.label) && record.dataSource === "rpc")
+          records.set(record.label, record);
+      });
+    }
+    return records;
+  }, [labels, queryClient]);
+
+  const cachedHistory = useMemo(() => {
+    const history = new Map<string, NameHistory>();
+    const queries = queryClient
+      .getQueryCache()
+      .findAll({ queryKey: ["name-history"] })
+      .sort((a, b) => a.state.dataUpdatedAt - b.state.dataUpdatedAt);
+    for (const query of queries) {
+      const data = query.state.data as Map<string, NameHistory> | undefined;
+      data?.forEach((entry, label) => {
+        if (labels.includes(label)) history.set(label, entry);
+      });
+    }
+    return history;
+  }, [labels, queryClient]);
+
+  const rpc = useQuery({
+    queryKey: [...scope, labels, ENS_RECORDS_QUERY_VERSION],
+    queryFn: async ({ signal }) => {
+      const records = await fetchNameRecordsRPC(labels);
+      signal.throwIfAborted();
+      return records;
     },
     enabled: labels.length > 0,
+    retry: 1,
     staleTime: 1000 * 30,
-    placeholderData: (previousData, previousQuery) => {
-      if (!previousData) return undefined;
-      const previousLabels = previousQuery?.queryKey[1] as string[] | undefined;
-      if (!previousLabels || !Array.isArray(previousLabels)) return undefined;
-
-      const newLabelSet = new Set(labels);
-      const prevLabelSet = new Set(previousLabels);
-
-      const isAppending = previousLabels.every((label) =>
-        newLabelSet.has(label),
+    refetchInterval: 1000 * 30,
+    placeholderData: (previousData) => {
+      const matches = new Map(
+        previousData?.map((record) => [record.label, record]),
       );
-      const isDeleting = labels.every((label) => prevLabelSet.has(label));
-
-      return isAppending || isDeleting ? previousData : undefined;
+      cachedRecords.forEach((record, label) => matches.set(label, record));
+      const records = labels.flatMap((label) => matches.get(label) || []);
+      return records.length ? records : undefined;
     },
   });
+
+  const ownerRecords = useMemo(
+    () =>
+      rpc.data?.filter(
+        (record) =>
+          record.protocol === "v1" &&
+          record.blockNumber &&
+          (record.status === "Active" || record.status === "Grace"),
+      ) || [],
+    [rpc.data],
+  );
+  const ownership = useQuery({
+    queryKey: [
+      "name-owners",
+      ownerRecords.map((record) => [record.label, record.blockNumber]),
+      ENS_RECORDS_QUERY_VERSION,
+    ],
+    queryFn: async ({ signal }) => {
+      const owners = await fetchNameOwnersRPC(ownerRecords);
+      signal.throwIfAborted();
+      return owners;
+    },
+    enabled:
+      rpc.isSuccess &&
+      !rpc.isFetching &&
+      !rpc.isPlaceholderData &&
+      ownerRecords.length > 0,
+    // A block is immutable. Refreshed lifecycle facts use a new block/key.
+    staleTime: Infinity,
+    retry: 1,
+  });
+
+  const ownerMap = useMemo(() => {
+    const owners = new Map<string, NameOwnership>();
+    const snapshots = new Set(
+      [...cachedRecords.values(), ...(rpc.data || [])].map(
+        (record) => `${record.label}:${record.blockNumber}`,
+      ),
+    );
+    const addOwner = (entry: NameOwnership) => {
+      const key = `${entry.label}:${entry.blockNumber}`;
+      if (snapshots.has(key)) owners.set(key, entry);
+    };
+    const cached = queryClient.getQueriesData<NameOwnership[]>({
+      queryKey: ["name-owners"],
+    });
+    for (const [, entries] of cached) {
+      entries?.forEach(addOwner);
+    }
+    ownership.data?.forEach(addOwner);
+    return owners;
+  }, [queryClient, cachedRecords, rpc.data, ownership.data]);
+
+  // History only enriches successful RPC facts. A slow or unavailable subgraph
+  // must not delay current ownership, expiry, or registration eligibility.
+  const history = useQuery({
+    queryKey: ["name-history", labels, "mainnet-v2-schema-2"],
+    queryFn: ({ signal }) =>
+      fetchNameHistory(
+        labels,
+        AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+      ),
+    enabled:
+      labels.length > 0 &&
+      !!SUBGRAPH_URL &&
+      rpc.isSuccess &&
+      !rpc.isFetching &&
+      !rpc.isPlaceholderData,
+    staleTime: 1000 * 30,
+    refetchInterval: 1000 * 30,
+    retry: false,
+    placeholderData: (previousData) => {
+      const matches = new Map(previousData);
+      cachedHistory.forEach((entry, label) => matches.set(label, entry));
+      return matches.size ? matches : undefined;
+    },
+  });
+
+  const data = useMemo(() => {
+    const records = new Map(cachedRecords);
+    rpc.data?.forEach((record) => records.set(record.label, record));
+    const metadata = getFullUserData().metadata;
+    return labels.map((label) => {
+      const base = records.get(label) || createNameRecord(label);
+      const owner =
+        base.protocol === "v1"
+          ? ownerMap.get(`${label}:${base.blockNumber}`)
+          : undefined;
+      const record = enrichHistory(
+        owner ? { ...base, ...owner } : base,
+        history.data?.get(label) || cachedHistory.get(label),
+      );
+      // Edits made while a request is in flight remain authoritative locally.
+      return {
+        ...record,
+        level: metadata[label]?.level || 0,
+        memo: metadata[label]?.memo || "",
+      };
+    });
+  }, [labels, rpc.data, history.data, cachedRecords, cachedHistory, ownerMap]);
+
+  const loadingLabels = useMemo(
+    () =>
+      new Set(
+        data
+          .filter((record) => record.dataSource === "local" && rpc.isFetching)
+          .map((record) => record.label),
+      ),
+    [data, rpc.isFetching],
+  );
+
+  const ownerLoadingLabels = useMemo(
+    () =>
+      new Set(
+        ownerRecords
+          .filter(
+            (record) =>
+              ownership.isFetching &&
+              !ownerMap.has(`${record.label}:${record.blockNumber}`),
+          )
+          .map((record) => record.label),
+      ),
+    [ownerRecords, ownership.isFetching, ownerMap],
+  );
+
+  return {
+    ...rpc,
+    data,
+    loadingLabels,
+    ownerLoadingLabels,
+    isError: rpc.isError || ownership.isError,
+    refetch: (options?: RefetchOptions) => {
+      return rpc.refetch(options).then((result) => {
+        if (!result.isError && SUBGRAPH_URL) void history.refetch(options);
+        return result;
+      });
+    },
+  };
+}
+
+export function useNameRecords(labels: string[]) {
+  return useRecords(labels, ["name-records"]);
 }
 
 export function useCollectionRecords(collectionId: string) {
   const collection = ENS_COLLECTIONS[collectionId];
-  const labels = collection?.labels || [];
-
-  return useQuery({
-    queryKey: ["collection-records", collectionId, labels.length],
-    queryFn: async () => {
-      try {
-        const graphPromise = fetchNameRecordsGraph(labels);
-        const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("Graph Timeout")), 5000),
-        );
-        return (await Promise.race([graphPromise, timeoutPromise])) as Awaited<
-          ReturnType<typeof fetchNameRecordsGraph>
-        >;
-      } catch (error) {
-        console.warn(
-          `⚠️ Graph failed for ${collectionId}, switching to RPC`,
-          error,
-        );
-        return await fetchNameRecordsRPC(labels);
-      }
-    },
-    enabled: !!collection && labels.length > 0,
-    staleTime: 1000 * 60 * 5,
-  });
+  return useRecords(collection?.labels || [], [
+    "collection-records",
+    collectionId,
+  ]);
 }
 
 // ... (useEnsLabels 保持不变，因为反查必须依赖 Graph)
@@ -89,9 +289,10 @@ export function useEnsLabels(classifiedInputs: ClassifiedInputs) {
     classifiedInputs.ethAddresses.length > 0;
 
   return useQuery({
-    queryKey: ["ens-labels", classifiedInputs],
-    queryFn: () => fetchLabels(classifiedInputs),
+    queryKey: ["ens-labels", classifiedInputs, ENS_LABELS_QUERY_VERSION],
+    queryFn: ({ signal }) => fetchLabels(classifiedInputs, signal),
     enabled: hasInputs,
-    staleTime: 1000 * 60 * 5,
+    staleTime: 1000 * 30,
+    refetchInterval: 1000 * 30,
   });
 }

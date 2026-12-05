@@ -26,6 +26,7 @@ import { useNameRecords } from "../hooks/useEnsData";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { fetchLabels } from "../services/graph/fetchLabels";
 import { publicClient } from "../utils/client";
+import { ENS_LABELS_QUERY_VERSION } from "../config/constants";
 
 const useResolveInput = (input: string | undefined) => {
   return useQuery({
@@ -45,8 +46,8 @@ const useResolveInput = (input: string | undefined) => {
           name: normalizedName,
         });
         return address;
-      } catch (error) {
-        console.error("Name resolution failed:", error);
+      } catch {
+        console.error("Name resolution failed:");
         return null;
       }
     },
@@ -58,14 +59,17 @@ const useResolveInput = (input: string | undefined) => {
 
 const useAccountLabels = (address: Address | null | undefined) => {
   return useQuery({
-    queryKey: ["account-labels", address],
-    queryFn: async () => {
+    queryKey: ["account-labels", address, ENS_LABELS_QUERY_VERSION],
+    queryFn: async ({ signal }) => {
       if (!address) return [];
-      return await fetchLabels({
-        sameOwners: [],
-        pureLabels: [],
-        ethAddresses: [address],
-      });
+      return await fetchLabels(
+        {
+          sameOwners: [],
+          pureLabels: [],
+          ethAddresses: [address],
+        },
+        signal,
+      );
     },
     enabled: !!address,
     staleTime: 1000 * 60 * 5,
@@ -82,6 +86,7 @@ export const Account = () => {
     data: resolvedAddress,
     isLoading: isResolving,
     isError: isResolveError,
+    refetch: refetchResolve,
   } = useResolveInput(input);
 
   useDocumentTitle(`Account: ${input}`);
@@ -90,12 +95,19 @@ export const Account = () => {
     data: labels,
     isLoading: isFetchingLabels,
     isError: isFetchError,
+    refetch: refetchLabels,
   } = useAccountLabels(resolvedAddress);
 
   const labelsToQuery = labels || [];
 
-  const { data: records, isLoading: isQueryingRecords } =
-    useNameRecords(labelsToQuery);
+  const {
+    data: records,
+    isLoading: isQueryingRecords,
+    loadingLabels,
+    ownerLoadingLabels,
+    isError: isRecordsError,
+    refetch,
+  } = useNameRecords(labelsToQuery);
 
   const isLoading = isResolving || isFetchingLabels || isQueryingRecords;
   const isError =
@@ -132,7 +144,7 @@ export const Account = () => {
     }
   };
 
-  if (isError) {
+  if (isError && !records.length) {
     return (
       <div className="p-20 text-center flex flex-col items-center gap-4 animate-in fade-in">
         <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center text-red-400">
@@ -140,9 +152,19 @@ export const Account = () => {
         </div>
         <div>
           <h2 className="text-lg font-sans font-semibold text-text-main">
-            {t("account.error_resolve")}
+            {t("common.query_failed")}
           </h2>
           <p className="text-sm text-gray-400 mt-1 font-mono">{input}</p>
+          <button
+            className="text-link"
+            onClick={() => {
+              void refetchResolve();
+              void refetchLabels();
+              void refetch();
+            }}
+          >
+            {t("common.retry")}
+          </button>
         </div>
       </div>
     );
@@ -234,8 +256,16 @@ export const Account = () => {
       </header>
 
       <NameListView
+        queryFailed={isError || isRecordsError}
+        onRetry={() => {
+          void refetchResolve();
+          void refetchLabels();
+          void refetch();
+        }}
         records={records}
         isLoading={isLoading}
+        loadingLabels={loadingLabels}
+        ownerLoadingLabels={ownerLoadingLabels}
         // 建议使用统一的 key，这样所有账户页共享排序状态，体验更好
         viewStateKey="account-global"
         showCollectionTags={true}

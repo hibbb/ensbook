@@ -2,9 +2,9 @@
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import type { NameRecord } from "../../types/ensNames";
-import { isRenewable, isRegistrable } from "../../utils/ens";
+import { isRenewable, isRegistrationEligible } from "../../utils/ens";
 import type { SortField, SortConfig, FilterConfig } from "./types";
-import { processNameRecords } from "./utils";
+import { processNameRecords, restoreFilterConfig } from "./utils";
 import { getViewState, saveViewState } from "../../services/storage/userStore";
 import type { PageViewState } from "../../types/userData";
 
@@ -17,7 +17,7 @@ export const DEFAULT_FILTER: FilterConfig = {
   memoFilter: "all",
   actionType: "all",
   lengthList: [],
-  wrappedType: "all",
+  protocolType: "all",
   levelList: [],
   ownerList: [],
 };
@@ -25,7 +25,6 @@ export const DEFAULT_FILTER: FilterConfig = {
 // 接收 viewStateKey
 export const useNameTableView = (
   records: NameRecord[] | undefined,
-  currentAddress: string | undefined,
   viewStateKey: string,
 ) => {
   // 1. 直接使用通用方法
@@ -40,7 +39,7 @@ export const useNameTableView = (
 
   const [filterConfig, setFilterConfig] = useState<FilterConfig>(() => {
     const saved = getSavedState();
-    return { ...DEFAULT_FILTER, ...(saved.filter || {}) };
+    return restoreFilterConfig(saved.filter);
   });
 
   // 监听 key 变化，重置状态
@@ -48,7 +47,7 @@ export const useNameTableView = (
   if (prevKey !== viewStateKey) {
     const saved = getSavedState();
     setSortConfig(saved.sort || DEFAULT_SORT);
-    setFilterConfig({ ...DEFAULT_FILTER, ...(saved.filter || {}) });
+    setFilterConfig(restoreFilterConfig(saved.filter));
     setPrevKey(viewStateKey);
   }
 
@@ -83,20 +82,17 @@ export const useNameTableView = (
       }
     };
 
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key && e.key.includes("ensbook_user_data")) handleExternalUpdate();
+    };
     window.addEventListener("user-settings-updated", handleExternalUpdate);
-    window.addEventListener("storage", (e) => {
-      if (e.key && e.key.includes("ensbook_user_data")) {
-        handleExternalUpdate();
-      }
-    });
-
+    window.addEventListener("storage", handleStorage);
     return () => {
       window.removeEventListener("user-settings-updated", handleExternalUpdate);
-      window.removeEventListener("storage", handleExternalUpdate);
+      window.removeEventListener("storage", handleStorage);
     };
   }, [getSavedState]);
 
-  // ... (isViewStateDirty, resetViewState, selectedLabels 等逻辑完全保持不变)
   const isViewStateDirty = useMemo(() => {
     const isSortDirty = (() => {
       if (sortConfig.direction === null && DEFAULT_SORT.direction === null) {
@@ -111,7 +107,7 @@ export const useNameTableView = (
     const isFilterDirty =
       filterConfig.memoFilter !== DEFAULT_FILTER.memoFilter ||
       filterConfig.actionType !== DEFAULT_FILTER.actionType ||
-      filterConfig.wrappedType !== DEFAULT_FILTER.wrappedType ||
+      filterConfig.protocolType !== DEFAULT_FILTER.protocolType ||
       (filterConfig.statusList?.length || 0) > 0 ||
       (filterConfig.lengthList?.length || 0) > 0 ||
       (filterConfig.levelList?.length || 0) > 0 ||
@@ -125,7 +121,6 @@ export const useNameTableView = (
     setFilterConfig(DEFAULT_FILTER);
   }, []);
 
-  const [selectedLabels, setSelectedLabels] = useState<Set<string>>(new Set());
   const baseRecords = useMemo(() => records || [], [records]);
 
   const passOthers = useCallback(
@@ -134,7 +129,7 @@ export const useNameTableView = (
         statusList,
         actionType,
         lengthList,
-        wrappedType,
+        protocolType,
         memoFilter,
         levelList,
         ownerList,
@@ -149,7 +144,8 @@ export const useNameTableView = (
 
       if (!exclude.includes("action")) {
         if (actionType === "renew" && !isRenewable(r.status)) return false;
-        if (actionType === "register" && !isRegistrable(r.status)) return false;
+        if (actionType === "register" && !isRegistrationEligible(r))
+          return false;
       }
 
       if (
@@ -159,10 +155,12 @@ export const useNameTableView = (
       )
         return false;
 
-      if (!exclude.includes("wrapped")) {
-        if (wrappedType === "wrapped" && !r.wrapped) return false;
-        if (wrappedType === "unwrapped" && r.wrapped) return false;
-      }
+      if (
+        !exclude.includes("protocol") &&
+        protocolType !== "all" &&
+        r.protocol !== protocolType
+      )
+        return false;
 
       if (!exclude.includes("memo")) {
         const hasMemo = !!r.memo && r.memo.trim().length > 0;
@@ -194,9 +192,8 @@ export const useNameTableView = (
     },
   );
 
-  const { ownerCounts, ownerStats, ownershipCounts } = useOwnerStats({
+  const { ownerCounts, ownerStats } = useOwnerStats({
     baseRecords,
-    currentAddress,
     passOthers,
   });
 
@@ -225,46 +222,12 @@ export const useNameTableView = (
     });
   }, []);
 
-  const toggleSelection = useCallback((label: string) => {
-    setSelectedLabels((prev) => {
-      const newSet = new Set(prev);
-      if (newSet.has(label)) newSet.delete(label);
-      else newSet.add(label);
-      return newSet;
-    });
-  }, []);
-
-  const clearSelection = useCallback(() => setSelectedLabels(new Set()), []);
-
-  const toggleSelectAll = useCallback(() => {
-    const renewableInView = processedRecords.filter((r) =>
-      isRenewable(r.status),
-    );
-    if (renewableInView.length === 0) return;
-    const allSelected = renewableInView.every((r) =>
-      selectedLabels.has(r.label),
-    );
-    if (allSelected) {
-      clearSelection();
-    } else {
-      setSelectedLabels((prev) => {
-        const newSet = new Set(prev);
-        renewableInView.forEach((r) => newSet.add(r.label));
-        return newSet;
-      });
-    }
-  }, [processedRecords, selectedLabels, clearSelection]);
-
   return {
     processedRecords,
     sortConfig,
     filterConfig,
     handleSort,
     setFilterConfig,
-    selectedLabels,
-    toggleSelection,
-    toggleSelectAll,
-    clearSelection,
     statusCounts,
     actionCounts,
     nameCounts,
@@ -273,6 +236,5 @@ export const useNameTableView = (
     levelCounts,
     ownerCounts,
     ownerStats,
-    ownershipCounts,
   };
 };

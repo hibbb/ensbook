@@ -1,6 +1,7 @@
 // src/components/NameTable/TableRow.tsx
 
 import { useRef, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { NameRecord } from "../../types/ensNames";
 
 import { IndexCell } from "./cells/IndexCell";
@@ -16,17 +17,13 @@ import { useMarketData } from "../../hooks/useMarketData"; // 🚀 新增引入
 
 interface TableRowProps {
   record: NameRecord;
+  isLoading?: boolean;
+  isOwnerLoading?: boolean;
   index: number;
   now: number;
-  isConnected: boolean;
   onDelete?: (record: NameRecord) => void;
   onAddToHome?: (record: NameRecord) => void;
-  isSelected?: boolean;
-  onToggleSelection?: (label: string) => void;
-  onRegister?: (record: NameRecord) => void;
-  onRenew?: (record: NameRecord) => void;
   onReminder?: (record: NameRecord) => void;
-  isPending?: boolean;
   onLevelChange?: (record: NameRecord, newLevel: number) => void;
   isOwnerColumnReadOnly?: boolean;
   showCollectionTags?: boolean;
@@ -34,21 +31,30 @@ interface TableRowProps {
 
 export const TableRow = ({
   record,
+  isLoading = false,
+  isOwnerLoading = false,
   index,
   now,
-  isConnected,
   onDelete,
   onAddToHome,
-  isSelected,
-  onToggleSelection,
-  onRegister,
-  onRenew,
   onReminder,
-  isPending = false,
   onLevelChange,
   isOwnerColumnReadOnly,
   showCollectionTags,
 }: TableRowProps) => {
+  const { t } = useTranslation();
+  const loadingCell = (
+    <div
+      className="h-12 flex items-center"
+      role="status"
+      aria-label={t("common.loading")}
+    >
+      <span
+        className="h-3 w-16 rounded bg-gray-100 animate-pulse"
+        aria-hidden="true"
+      />
+    </div>
+  );
   // 🚀 懒加载逻辑：Intersection Observer
   const rowRef = useRef<HTMLTableRowElement>(null);
   const [isVisible, setIsVisible] = useState(false);
@@ -81,6 +87,7 @@ export const TableRow = ({
   return (
     <tr
       ref={rowRef}
+      aria-busy={isLoading}
       className="group transition-colors duration-150 last:border-0 hover:bg-cyan-50 bg-table-row"
     >
       <td className="w-14 text-center">
@@ -96,32 +103,35 @@ export const TableRow = ({
       </td>
 
       <td>
-        <StatusCell record={record} now={now} />
+        {isLoading ? loadingCell : <StatusCell record={record} now={now} />}
       </td>
 
       <td>
-        <OwnerCell record={record} disableLink={isOwnerColumnReadOnly} />
+        {isLoading || isOwnerLoading ? (
+          loadingCell
+        ) : (
+          <OwnerCell record={record} disableLink={isOwnerColumnReadOnly} />
+        )}
       </td>
 
       <td>
-        <MarketCell
-          data={marketData || undefined}
-          isLoading={isMarketLoading && isVisible} // 只有可见时才显示 loading 动画
-          status={record.status}
-        />
+        {isLoading || isOwnerLoading ? (
+          loadingCell
+        ) : (
+          <MarketCell
+            data={marketData || undefined}
+            isLoading={isMarketLoading && isVisible} // 只有可见时才显示 loading 动画
+            status={record.status}
+          />
+        )}
       </td>
 
       <td className="text-right">
-        <ActionCell
-          record={record}
-          isConnected={isConnected}
-          isPending={isPending}
-          isSelected={isSelected}
-          onToggleSelection={onToggleSelection}
-          onRegister={onRegister}
-          onRenew={onRenew}
-          onReminder={onReminder}
-        />
+        {isLoading ? (
+          loadingCell
+        ) : (
+          <ActionCell record={record} onReminder={onReminder} />
+        )}
       </td>
 
       <td className="text-center">

@@ -1,5 +1,6 @@
 {
   "common": {
+    "query_failed": "The query failed. Displayed results may be out of date. Please retry.",
     "cancel": "Cancel",
     "save": "Save",
     "confirm": "Confirm",
@@ -9,11 +10,10 @@
     "retry": "Retry",
     "abort": "Abort",
     "got_it": "Got it",
-    "connect_wallet": "Connect Wallet",
-    "not_connected": "Not Connected",
     "loading": "Loading...",
     "unknown": "Unknown",
     "copy_success": "Copied {{label}}",
+    "copy_failed": "Copy failed. Please try again.",
     "year": "Year",
     "day": "Day",
     "run_in_background": "Run in Background"
@@ -50,7 +50,6 @@
       "my_collection": "My Collection",
       "data": "Data Management",
       "language": "Language",
-      "registration": "Registration Prefs",
       "appearance": "Appearance",
       "about": "About"
     },
@@ -177,17 +176,17 @@
       "sort_expiry_date": "Sort by Expiry Date",
       "sort_reg_date": "Sort by Registration Date",
       "sort_owner": "Sort by Owner",
-      "filter_length_wrap": "Filter by Length / Wrap",
+      "filter_name": "Filter by Memo / Length / Version",
       "filter_status": "Filter by Status",
       "filter_action": "Filter by Action",
       "filter_level": "Filter by Marker",
       "filter_owner": "Filter by Owner",
       "no_owners": "No owners found",
       "by_length": "By Length",
-      "by_wrap": "By Wrap State",
+      "by_version": "By Version",
       "all_length": "All Lengths",
       "char": "chars",
-      "all_states": "All States",
+      "all_versions": "All Versions",
       "all_show": "Show All",
       "wrapped": "Wrapped",
       "unwrapped": "Unwrapped",
@@ -213,19 +212,16 @@
       "by_status": "Delete by Status",
       "by_length": "Delete by Length",
       "by_wrap": "Delete by Wrap",
-      "by_owner": "Delete by Owner",
-      "connected_wallet": "Connected Wallet",
-      "others": "Others",
       "clear_all": "Clear All"
     },
     "cell": {
       "index_tooltip": "Click to toggle Marker",
+      "copy_name_hint": "Click to copy {{name}}",
       "owner_addr": "Owner Address",
       "primary_name": "Primary Name",
       "copy_addr": "Copy Address",
       "copy_primary": "Copy Primary Name",
       "view_portfolio": "Click to view account portfolio",
-      "is_connected_wallet": "This is the connected wallet",
       "unknown_status": "Data fetch failed, status unknown",
       "reg_time": "Registered",
       "exp_time": "Expires",
@@ -234,20 +230,10 @@
       "premium_end": "Premium Ends",
       "renew": "Renew",
       "set_reminder": "Set Reminder",
-      "continue": "Continue",
-      "reg_pending": "Registration pending, click to continue",
       "register": "Register",
       "select_renew": "Select to renew",
-      "label": "Label",
-      "name": "Name",
-      "copy_label": "Copy Label",
-      "copy_name": "Copy Name",
-      "ens_app_link": "Click to view on ENS APP",
-      "meta_tooltip": "Metadata Details",
-      "meta_title": "Metadata",
-      "length": "Length",
-      "state": "State",
-      "copy_full": "Copy full value",
+      "collection_bip39": "BIP39: this name belongs to the standard mnemonic wordlist.",
+      "collection_999": "999 Club: three-digit names from 000 to 999.",
       "delete_item": "Delete {{label}}.eth",
       "cannot_delete": "Cannot delete",
       "add_to_home": "Add {{label}}.eth to Home"
@@ -263,65 +249,6 @@
     "grace_warning": "Renew required before trade"
   },
   "transaction": {
-    "title": {
-      "register": "Set Registration Duration",
-      "renew": "Set Renewal Duration",
-      "batch_renew": "Batch Renew ({{count}} items)",
-      "processing": "Processing",
-      "done": "Completed"
-    },
-    "settings": {
-      "advanced": "Advanced Settings",
-      "recipient": "Recipient Address/ENS Name",
-      "recipient_placeholder": "Defaults to connected wallet",
-      "recipient_warning": "Note: Name will be registered to this address."
-    },
-    "btn": {
-      "start_register": "Start Registration",
-      "confirm_renew": "Confirm Renewal"
-    },
-    "status": {
-      "processing": "Processing...",
-      "confirm_wallet": "Please confirm in wallet"
-    },
-    "step": {
-      "commit_title": "Commit Request",
-      "commit_desc": "Step 1: Prevent front-running",
-      "wait_commit_title": "Waiting for Commit",
-      "wait_commit_desc": "Transaction sent, waiting for confirmation...",
-      "cooldown_title": "Cooldown Period",
-      "cooldown_desc": "Waiting 60s for security...",
-      "register_title": "Final Registration",
-      "register_desc": "Cooldown over, sending registration transaction",
-      "wait_register_title": "Confirming Registration",
-      "wait_register_desc": "Almost there!",
-      "loading_title": "Waiting for Wallet",
-      "loading_desc": "Please sign in wallet extension",
-      "processing_title": "Processing Transaction",
-      "processing_desc": "Broadcasted, waiting for confirmation..."
-    },
-    "result": {
-      "success_register": "Registration Successful!",
-      "success_renew": "Renewal Successful!",
-      "success_desc": "Confirmed on-chain. Data may take a few minutes to update.",
-      "error_title": "Operation Failed",
-      "error_desc": "Check network or rejection reason"
-    },
-    "toast": {
-      "select_one": "Please select at least one name",
-      "confirming": "Confirming transaction...",
-      "success": "Transaction successful!",
-      "failed": "Transaction failed",
-      "unknown_error": "Unknown error",
-      "batch_confirming": "Batch renewing {{count}} names...",
-      "price_buffer": "Price buffer applied (+10%)",
-      "commit_rejected": "You rejected the Commit transaction",
-      "register_rejected": "You rejected the transaction, please retry",
-      "recovery_failed": "Failed to recover registration progress",
-      "commit_expired": "Commit expired, please restart",
-      "process_interrupted": "Process interrupted, check console",
-      "abort_success": "Registration Aborted, you can start over"
-    },
     "reminder": {
       "title": "Set Renewal Reminder",
       "expiration_date": "Expiration Date",
@@ -336,23 +263,6 @@
         "download": "Download .ics File",
         "google": "Add to Google Calendar"
       }
-    },
-    "mode": {
-      "duration": "Duration",
-      "until": "Until Date",
-      "until_desc_batch": "All selected names will be aligned to expire on this date.",
-      "partial_skip": "Note: Target date is earlier than {{count}} names' expiry, these {{count}} names will not be renewed."
-    },
-    "confirm": {
-      "abort": "Are you sure you want to abort this registration? This will clear your local progress."
-    },
-    "error": {
-      "min_duration": "Registration must be at least 28 days",
-      "invalid_date": "Invalid date",
-      "past_date": "Date must be in the future",
-      "before_expiry": "Date must be after current expiry",
-      "all_filtered": "All selected names expire after the target date and do not need renewal.",
-      "invalid_address": "Invalid Ethereum address"
     }
   },
   "memo": {
@@ -374,10 +284,6 @@
       "parse_error": "Error parsing input",
       "delete_success": "Deleted successfully",
       "clear_confirm": "Are you sure you want to clear all history?"
-    },
-    "floating_bar": {
-      "selected": "Selected {{count}} names",
-      "renew_batch": "Batch Renew"
     }
   },
   "mine": {
@@ -406,10 +312,11 @@
     }
   },
   "lookup": {
+    "ens_app": "{{label}}.eth on ENS App",
+    "ens_explorer": "{{label}}.eth on ENS Explorer",
     "web3bio": "{{label}}.eth profile on Web3.bio",
     "etherscan": "{{label}}.eth records on Etherscan",
     "opensea": "{{label}}.eth on OpenSea",
-    "vision": "{{label}}.eth on Vision",
     "grails": "{{label}}.eth on Grails",
     "limo": "{{label}}.eth.limo",
     "dns": "DNS registrations of {{label}}"

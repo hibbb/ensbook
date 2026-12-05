@@ -14,14 +14,15 @@ import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useMyCollectionSource } from "../hooks/useMyCollectionSource";
 import { parseAndClassifyInputs } from "../utils/parseInputs";
 import { fetchLabels } from "../services/graph/fetchLabels";
+import { ENS_LABELS_QUERY_VERSION } from "../config/constants";
 
 const useMyCollectionLabels = (source: string) => {
   return useQuery({
-    queryKey: ["my-collection-labels", source],
-    queryFn: async () => {
+    queryKey: ["my-collection-labels", source, ENS_LABELS_QUERY_VERSION],
+    queryFn: async ({ signal }) => {
       if (!source) return [];
       const classified = parseAndClassifyInputs(source);
-      return await fetchLabels(classified);
+      return await fetchLabels(classified, signal);
     },
     enabled: !!source,
     staleTime: 1000 * 60 * 10,
@@ -40,6 +41,7 @@ export const Mine = () => {
     data: labels,
     isLoading: isResolving,
     isError: isResolveError,
+    refetch: refetchLabels,
   } = useMyCollectionLabels(source);
 
   const labelsToQuery = isResolving ? [] : labels || [];
@@ -47,7 +49,10 @@ export const Mine = () => {
   const {
     data: records,
     isLoading: isQuerying,
+    loadingLabels,
+    ownerLoadingLabels,
     isError: isQueryError,
+    refetch,
   } = useNameRecords(labelsToQuery);
 
   const isLoading = isResolving || isQuerying;
@@ -81,9 +86,20 @@ export const Mine = () => {
     );
   }
 
-  if (isError) {
+  if (isError && !records.length) {
     return (
-      <div className="p-20 text-center text-red-500">{t("mine.error")}</div>
+      <div className="p-20 text-center text-red-500">
+        {t("mine.error")}{" "}
+        <button
+          className="text-link"
+          onClick={() => {
+            void refetchLabels();
+            void refetch();
+          }}
+        >
+          {t("common.retry")}
+        </button>
+      </div>
     );
   }
 
@@ -109,8 +125,15 @@ export const Mine = () => {
       </header>
 
       <NameListView
+        queryFailed={isError}
+        onRetry={() => {
+          void refetchLabels();
+          void refetch();
+        }}
         records={records}
         isLoading={isLoading}
+        loadingLabels={loadingLabels}
+        ownerLoadingLabels={ownerLoadingLabels}
         viewStateKey="mine"
         showCollectionTags={true} // Mine 是杂烩，需要标记
         isOwnerColumnReadOnly={false}

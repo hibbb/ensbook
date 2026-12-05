@@ -1,6 +1,6 @@
 // src/components/NameTable/types.ts
 
-export type DeleteType = "all" | "status" | "length" | "wrapped" | "owner";
+export type DeleteType = "all" | "status" | "length" | "wrapped";
 
 export type SortField =
   | "label"
@@ -28,7 +28,7 @@ export interface FilterConfig {
   memoFilter: "all" | "with_memo" | "no_memo";
   actionType: "all" | "register" | "renew";
   lengthList: number[];
-  wrappedType: "all" | "wrapped" | "unwrapped";
+  protocolType: "all" | "v1" | "v2" | "unknown";
   levelList: number[];
   ownerList: string[];
 }

@@ -4,28 +4,18 @@
 // 1. 基础设施与 RPC (Infrastructure)
 // ----------------------------------------------------------------
 
-export const WALLET_CONNECT_PROJECT_ID =
-  import.meta.env.VITE_WALLET_CONNECT_PROJECT_ID || "";
 export const ALCHEMY_API_KEY = import.meta.env.VITE_ALCHEMY_API_KEY || "";
-
-if (!WALLET_CONNECT_PROJECT_ID) {
-  console.warn(
-    "VITE_WALLET_CONNECT_PROJECT_ID is missing. Wallet connection may fail.",
-  );
-}
 
 // ----------------------------------------------------------------
 // 2. 数据索引服务 (The Graph)
 // ----------------------------------------------------------------
 
 const subgraphApiKey = import.meta.env.VITE_SUBGRAPH_API_KEY;
-if (!subgraphApiKey) {
-  throw new Error("The VITE_SUBGRAPH_API_KEY environment variable is missing");
-}
-
 const ENS_SUBGRAPH_ID = "5XqPmWe6gjyrJtFn9cLy237i4cWw2j9HcUJEXsP5qGtH";
 
-export const SUBGRAPH_URL = `https://gateway-arbitrum.network.thegraph.com/api/${subgraphApiKey}/subgraphs/id/${ENS_SUBGRAPH_ID}`;
+export const SUBGRAPH_URL = subgraphApiKey
+  ? `https://gateway.thegraph.com/api/${subgraphApiKey}/subgraphs/id/${ENS_SUBGRAPH_ID}`
+  : undefined;
 
 // ----------------------------------------------------------------
 // 3. 市场与浏览器 (Market & Explorers)

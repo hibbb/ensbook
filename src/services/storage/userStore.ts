@@ -15,6 +15,7 @@ const STORAGE_KEY = "ensbook_user_data_v3";
 const CURRENT_VERSION = 3;
 
 let cachedData: EnsBookUserData | null = null;
+let unreadableStoredData = false;
 
 // 2. 更新默认数据结构
 const DEFAULT_DATA: EnsBookUserData = {
@@ -26,7 +27,6 @@ const DEFAULT_DATA: EnsBookUserData = {
   settings: {
     theme: "system",
     locale: "en",
-    defaultDuration: 31536000,
     myCollectionSource: "",
     mineAsHomepage: false,
   },
@@ -35,8 +35,39 @@ const DEFAULT_DATA: EnsBookUserData = {
 // 3. 数据迁移逻辑 (V2 -> V3)
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const migrateData = (oldData: any): EnsBookUserData => {
+  if (
+    !oldData ||
+    typeof oldData !== "object" ||
+    oldData.version > CURRENT_VERSION ||
+    (oldData.homeList !== undefined &&
+      (!Array.isArray(oldData.homeList) ||
+        oldData.homeList.some(
+          (label: unknown) => typeof label !== "string",
+        ))) ||
+    (oldData.metadata !== undefined &&
+      (!oldData.metadata ||
+        typeof oldData.metadata !== "object" ||
+        Array.isArray(oldData.metadata)))
+  ) {
+    throw new Error("Invalid user data");
+  }
+  for (const meta of Object.values(oldData.metadata || {})) {
+    if (
+      !meta ||
+      typeof meta !== "object" ||
+      Array.isArray(meta) ||
+      ("memo" in meta && typeof meta.memo !== "string")
+    ) {
+      throw new Error("Invalid domain notes in user data");
+    }
+  }
   if (oldData.version === CURRENT_VERSION) {
-    return oldData as EnsBookUserData;
+    return {
+      ...structuredClone(DEFAULT_DATA),
+      ...oldData,
+      settings: { ...DEFAULT_DATA.settings, ...oldData.settings },
+      viewStates: oldData.viewStates || {},
+    } as EnsBookUserData;
   }
 
   console.log(
@@ -44,7 +75,7 @@ const migrateData = (oldData: any): EnsBookUserData => {
   );
 
   // 1. 基于默认数据构建新对象
-  const newData: EnsBookUserData = { ...DEFAULT_DATA };
+  const newData: EnsBookUserData = structuredClone(DEFAULT_DATA);
 
   // 2. 安全地迁移核心数据 (Metadata & HomeList & Settings)
   if (oldData.metadata) newData.metadata = { ...oldData.metadata };
@@ -77,14 +108,14 @@ const migrateData = (oldData: any): EnsBookUserData => {
 
 const initUserData = (): EnsBookUserData => {
   try {
-    const data = DEFAULT_DATA;
+    const data = structuredClone(DEFAULT_DATA);
     data.timestamp = Date.now();
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     cachedData = data;
     return data;
   } catch (e) {
     console.error("Failed to init user data:", e);
-    return DEFAULT_DATA;
+    return structuredClone(DEFAULT_DATA);
   }
 };
 
@@ -111,35 +142,29 @@ export const getFullUserData = (): EnsBookUserData => {
     }
 
     const parsed = JSON.parse(raw);
-
-    // 运行时再次检查版本，防止读取到旧结构的脏数据
-    if (parsed.version < CURRENT_VERSION) {
-      const migrated = migrateData(parsed);
-      saveFullUserData(migrated);
-      return migrated;
+    const data = migrateData(parsed);
+    if (parsed.version !== CURRENT_VERSION) {
+      saveFullUserData(data);
+      return data;
     }
-
-    const data = {
-      ...DEFAULT_DATA,
-      ...parsed,
-      settings: { ...DEFAULT_DATA.settings, ...parsed.settings },
-      // 确保 viewStates 是对象
-      viewStates: parsed.viewStates || {},
-    };
-
     cachedData = data;
     return data;
-  } catch (e) {
-    console.error("Failed to load user data:", e);
-    return initUserData();
+  } catch {
+    console.error("Failed to load user data; original storage retained");
+    unreadableStoredData = true;
+    return structuredClone(DEFAULT_DATA);
   }
 };
 
 export const saveFullUserData = (data: EnsBookUserData) => {
   try {
+    if (unreadableStoredData)
+      throw new Error(
+        "Stored data could not be read. Restore a backup before saving.",
+      );
     data.timestamp = Date.now();
-    cachedData = data;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    cachedData = structuredClone(data);
   } catch (e) {
     if (e instanceof DOMException && e.name === "QuotaExceededError") {
       throw new Error(i18n.t("storage.quota_exceeded"));
@@ -152,8 +177,9 @@ export const saveFullUserData = (data: EnsBookUserData) => {
 // ... (Window storage event listener 保持不变)
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
-    if (e.key === STORAGE_KEY) {
+    if (e.key === STORAGE_KEY || e.key === null) {
       cachedData = null;
+      unreadableStoredData = false;
       window.dispatchEvent(new Event("user-settings-updated"));
     }
   });
@@ -183,7 +209,7 @@ const tryCleanupMeta = (data: EnsBookUserData, label: string) => {
 };
 
 export const getDomainMeta = (label: string): UserDomainMeta | undefined => {
-  const data = getFullUserData();
+  const data = structuredClone(getFullUserData());
   return data.metadata[label];
 };
 
@@ -191,7 +217,7 @@ export const updateDomainMeta = (
   label: string,
   updates: Partial<UserDomainMeta>,
 ) => {
-  const data = getFullUserData();
+  const data = structuredClone(getFullUserData());
   const existing = data.metadata[label];
   if (typeof updates.memo === "string") {
     updates.memo = updates.memo.trim().slice(0, MAX_MEMO_LENGTH);
@@ -207,7 +233,7 @@ export const updateDomainMeta = (
 
 // ... (Home List 操作: getHomeLabels, addToHome, bulkAddToHome, removeFromHome, bulkRemoveFromHome, clearHomeList 保持不变)
 export const getHomeLabels = (): string[] => {
-  const data = getFullUserData();
+  const data = structuredClone(getFullUserData());
   const { homeList, metadata } = data;
   return [...homeList].sort((a, b) => {
     const timeA = metadata[a]?.createdAt || 0;
@@ -217,7 +243,7 @@ export const getHomeLabels = (): string[] => {
 };
 
 export const addToHome = (label: string) => {
-  const data = getFullUserData();
+  const data = structuredClone(getFullUserData());
   if (!data.metadata[label]) {
     data.metadata[label] = createMeta();
   } else {
@@ -232,7 +258,7 @@ export const addToHome = (label: string) => {
 
 export const bulkAddToHome = (labels: string[]) => {
   if (labels.length === 0) return;
-  const data = getFullUserData();
+  const data = structuredClone(getFullUserData());
   let hasChanges = false;
   const now = Date.now();
   labels.forEach((label) => {
@@ -253,7 +279,7 @@ export const bulkAddToHome = (labels: string[]) => {
 };
 
 export const removeFromHome = (label: string) => {
-  const data = getFullUserData();
+  const data = structuredClone(getFullUserData());
   const index = data.homeList.indexOf(label);
   if (index > -1) {
     data.homeList.splice(index, 1);
@@ -264,7 +290,7 @@ export const removeFromHome = (label: string) => {
 
 export const bulkRemoveFromHome = (labels: string[]) => {
   if (labels.length === 0) return;
-  const data = getFullUserData();
+  const data = structuredClone(getFullUserData());
   const set = new Set(labels);
   const initialLen = data.homeList.length;
   data.homeList = data.homeList.filter((l) => !set.has(l));
@@ -275,7 +301,7 @@ export const bulkRemoveFromHome = (labels: string[]) => {
 };
 
 export const clearHomeList = () => {
-  const data = getFullUserData();
+  const data = structuredClone(getFullUserData());
   const labelsToCheck = [...data.homeList];
   data.homeList = [];
   // 清空 Home 列表时，同时也重置 Home 的视图状态
@@ -292,7 +318,7 @@ export const getViewState = (key: string): PageViewState => {
 };
 
 export const saveViewState = (key: string, viewState: PageViewState) => {
-  const data = getFullUserData();
+  const data = structuredClone(getFullUserData());
   data.viewStates[key] = viewState;
   saveFullUserData(data);
 };
@@ -303,7 +329,7 @@ export const getUserSettings = (): UserSettings => {
 };
 
 export const updateSettings = (updates: Partial<UserSettings>) => {
-  const data = getFullUserData();
+  const data = structuredClone(getFullUserData());
   data.settings = { ...data.settings, ...updates };
   saveFullUserData(data);
   if (typeof window !== "undefined") {
@@ -316,7 +342,7 @@ export const getMyCollectionSource = (): string => {
 };
 
 export const saveMyCollectionSource = (source: string) => {
-  const data = getFullUserData();
+  const data = structuredClone(getFullUserData());
   data.settings.myCollectionSource = source;
   if (!source) {
     // 如果清空了源，也清空对应的视图状态
@@ -342,6 +368,7 @@ export const importUserData = (
     const { source, ...dataToSave } =
       migratedBackup as unknown as EnsBookBackup;
 
+    unreadableStoredData = false;
     saveFullUserData(dataToSave);
     return;
   }
@@ -382,8 +409,9 @@ export const importUserData = (
 
 export const resetUserCustomData = () => {
   const resetData: EnsBookUserData = {
-    ...DEFAULT_DATA,
+    ...structuredClone(DEFAULT_DATA),
     timestamp: Date.now(),
   };
+  unreadableStoredData = false;
   saveFullUserData(resetData);
 };

@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next";
 interface ViewStateResetProps {
   isVisible: boolean;
   onReset: () => void;
-  hasSelection: boolean;
   totalCount: number;
   filteredCount: number;
 }
@@ -15,7 +14,6 @@ interface ViewStateResetProps {
 export const ViewStateReset = ({
   isVisible,
   onReset,
-  hasSelection,
   totalCount,
   filteredCount,
 }: ViewStateResetProps) => {
@@ -24,11 +22,7 @@ export const ViewStateReset = ({
   if (!isVisible) return null;
 
   return (
-    <div
-      className={`fixed left-1/2 -translate-x-1/2 z-20 transition-all duration-300 ease-in-out ${
-        hasSelection ? "bottom-24" : "bottom-8"
-      }`}
-    >
+    <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-20 transition-all duration-300 ease-in-out">
       <div
         className="
           flex items-center p-1 pl-4

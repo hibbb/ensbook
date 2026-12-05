@@ -20,7 +20,7 @@ interface NameHeaderProps {
   nameCounts?: {
     lengthCounts: Record<number, number>;
     availableLengths: number[];
-    wrappedCounts: { all: number; wrapped: number; unwrapped: number };
+    protocolCounts: Record<FilterConfig["protocolType"], number>;
     memosCount?: number;
     memoTotal?: number;
   };
@@ -35,7 +35,7 @@ export const NameHeader = ({
   nameCounts = {
     lengthCounts: {},
     availableLengths: [],
-    wrappedCounts: { all: 0, wrapped: 0, unwrapped: 0 },
+    protocolCounts: { all: 0, v1: 0, v2: 0, unknown: 0 },
     memosCount: 0,
     memoTotal: 0,
   },
@@ -46,7 +46,7 @@ export const NameHeader = ({
   // 状态判断
   const isActive =
     filterConfig.lengthList.length > 0 ||
-    filterConfig.wrappedType !== "all" ||
+    filterConfig.protocolType !== "all" ||
     filterConfig.memoFilter !== "all"; // 🚀
 
   const totalLengthCount = Object.values(nameCounts.lengthCounts).reduce(
@@ -55,8 +55,7 @@ export const NameHeader = ({
   );
 
   const memosCount = nameCounts.memosCount || 0;
-  // 如果 memoTotal 没传，降级使用 wrappedCounts.all (虽然不太准，但防止崩溃)
-  const totalCount = nameCounts.memoTotal ?? nameCounts.wrappedCounts.all;
+  const totalCount = nameCounts.memoTotal ?? nameCounts.protocolCounts.all;
   const noMemosCount = totalCount - memosCount;
 
   return (
@@ -78,7 +77,7 @@ export const NameHeader = ({
           <FilterDropdown
             isActive={isActive}
             menuWidth="w-48"
-            title={t("table.filter.filter_length_wrap")}
+            title={t("table.filter.filter_name")}
             disabled={disabled}
           >
             {/* --- Section 1: By Memo --- */}
@@ -232,20 +231,21 @@ export const NameHeader = ({
 
             <div className="h-px bg-gray-100 my-1 mx-2" />
 
-            {/* --- Section 3: By Wrap (保持不变) --- */}
+            {/* --- Section 3: By Version --- */}
             <div className="px-4 py-2 text-xs font-semibold text-gray-400 uppercase tracking-wider">
-              {t("table.filter.by_wrap")}
+              {t("table.filter.by_version")}
             </div>
 
-            {(["all", "wrapped", "unwrapped"] as const).map((type) => {
-              const count = nameCounts.wrappedCounts[type];
-              const isSelected = filterConfig.wrappedType === type;
-              const isDisabledOption = type !== "all" && count === 0;
+            {(["all", "v1", "v2", "unknown"] as const).map((type) => {
+              const count = nameCounts.protocolCounts[type];
+              const isSelected = filterConfig.protocolType === type;
+              const isDisabledOption =
+                type !== "all" && count === 0 && !isSelected;
 
               let label = "";
-              if (type === "all") label = t("table.filter.all_states");
-              else if (type === "wrapped") label = t("table.filter.wrapped");
-              else label = t("table.filter.unwrapped");
+              if (type === "all") label = t("table.filter.all_versions");
+              else if (type === "unknown") label = t("common.unknown");
+              else label = type.toUpperCase();
 
               return (
                 <div
@@ -260,7 +260,7 @@ export const NameHeader = ({
                   `}
                   onClick={() => {
                     if (!isDisabledOption)
-                      onFilterChange({ ...filterConfig, wrappedType: type });
+                      onFilterChange({ ...filterConfig, protocolType: type });
                   }}
                 >
                   <span>{label}</span>

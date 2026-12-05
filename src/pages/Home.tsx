@@ -1,10 +1,8 @@
 // src/pages/Home.tsx
 
-import { useState, useMemo, useCallback } from "react";
-import { useAccount } from "wagmi";
+import { useState, useCallback } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import { namehash, labelhash } from "viem";
 
 // Components
 import { HomeSearchSection } from "./Home/HomeSearchSection";
@@ -29,7 +27,6 @@ import type { NameRecord } from "../types/ensNames";
 import type { DeleteCriteria } from "../components/NameTable/types";
 
 export const Home = () => {
-  const { address } = useAccount(); // 仅用于判断是否连接，传给 NameListView 内部的 Hook 已经不需要了，但这里保留也没事
   const { t } = useTranslation();
   useDocumentTitle("Home");
 
@@ -40,30 +37,14 @@ export const Home = () => {
   const [isResolving, setIsResolving] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
 
-  const { data: fetchedRecords } = useNameRecords(resolvedLabels);
-
-  // 乐观 UI 数据合并
-  const mergedRecords = useMemo(() => {
-    const recordMap = new Map(fetchedRecords?.map((r) => [r.label, r]));
-    return resolvedLabels.map((label) => {
-      const remote = recordMap.get(label);
-      if (remote) return remote;
-      return {
-        label,
-        namehash: namehash(`${label}.eth`),
-        labelhash: labelhash(label),
-        length: label.length,
-        status: "Unknown",
-        owner: null,
-        wrapped: false,
-        registeredTime: 0,
-        expiryTime: 0,
-        releaseTime: 0,
-        level: 0,
-        memo: "",
-      } as NameRecord;
-    });
-  }, [resolvedLabels, fetchedRecords]);
+  const {
+    data: mergedRecords,
+    isLoading: isLoadingRecords,
+    loadingLabels,
+    ownerLoadingLabels,
+    isError: queryFailed,
+    refetch,
+  } = useNameRecords(resolvedLabels);
 
   const hasContent = resolvedLabels.length > 0;
 
@@ -140,25 +121,10 @@ export const Home = () => {
           const isWrapped = value as boolean;
           labelsToDelete = new Set(
             targetRecords
-              .filter((r) => r.wrapped === isWrapped)
-              .map((r) => r.label),
-          );
-          break;
-        }
-        case "owner": {
-          if (!address) {
-            toast.error(t("common.connect_wallet"));
-            return;
-          }
-          const isDeletingMine = value === "mine";
-          labelsToDelete = new Set(
-            targetRecords
-              .filter((r) => {
-                const recordOwner = r.owner?.toLowerCase();
-                const myAddress = address.toLowerCase();
-                const isOwner = recordOwner === myAddress;
-                return isDeletingMine ? isOwner : !isOwner;
-              })
+              .filter(
+                (r) =>
+                  r.v1WrapperState === (isWrapped ? "wrapped" : "unwrapped"),
+              )
               .map((r) => r.label),
           );
           break;
@@ -173,7 +139,7 @@ export const Home = () => {
       );
       toast.success(t("home.toast.delete_success"));
     },
-    [mergedRecords, address, t],
+    [mergedRecords, t],
   );
 
   return (
@@ -190,8 +156,12 @@ export const Home = () => {
       {hasContent && (
         <div className="flex-1 animate-in fade-in slide-in-from-bottom-8 duration-700 fill-mode-forwards pb-20">
           <NameListView
+            queryFailed={queryFailed}
+            onRetry={() => void refetch()}
             records={mergedRecords}
-            isLoading={isResolving}
+            isLoading={isLoadingRecords}
+            loadingLabels={loadingLabels}
+            ownerLoadingLabels={ownerLoadingLabels}
             viewStateKey="home"
             showCollectionTags={true}
             isOwnerColumnReadOnly={false}

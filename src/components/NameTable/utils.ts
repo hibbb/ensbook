@@ -1,6 +1,6 @@
 // src/components/NameTable/utils.ts
 
-import { isRenewable, isRegistrable } from "../../utils/ens";
+import { isRenewable, isRegistrationEligible } from "../../utils/ens";
 import type { NameRecord } from "../../types/ensNames";
 import type { SortConfig, FilterConfig } from "./types";
 
@@ -19,7 +19,7 @@ export const processNameRecords = (
       if (!filterConfig.ownerList.includes(r.owner.toLowerCase())) return false;
     }
 
-    // ... 后续逻辑保持不变 (status, action, memo, length, wrapped, level)
+    // ... 后续逻辑保持不变 (status, action, memo, length, protocol, level)
     if (
       filterConfig.statusList.length > 0 &&
       !filterConfig.statusList.includes(r.status)
@@ -31,7 +31,10 @@ export const processNameRecords = (
       if (filterConfig.actionType === "renew" && !isRenewable(r.status)) {
         return false;
       }
-      if (filterConfig.actionType === "register" && !isRegistrable(r.status)) {
+      if (
+        filterConfig.actionType === "register" &&
+        !isRegistrationEligible(r)
+      ) {
         return false;
       }
     }
@@ -49,10 +52,11 @@ export const processNameRecords = (
       return false;
     }
 
-    if (filterConfig.wrappedType !== "all") {
-      if (filterConfig.wrappedType === "wrapped" && !r.wrapped) return false;
-      if (filterConfig.wrappedType === "unwrapped" && r.wrapped) return false;
-    }
+    if (
+      filterConfig.protocolType !== "all" &&
+      r.protocol !== filterConfig.protocolType
+    )
+      return false;
 
     if (
       filterConfig.levelList.length > 0 &&
@@ -88,6 +92,11 @@ export const processNameRecords = (
   };
 
   return [...filtered].sort((a, b) => {
+    if (field === "status" || field === "registered") {
+      const missingA = !getSortValue(a);
+      const missingB = !getSortValue(b);
+      if (missingA !== missingB) return missingA ? 1 : -1;
+    }
     const valA = getSortValue(a);
     const valB = getSortValue(b);
 
@@ -96,3 +105,38 @@ export const processNameRecords = (
     return 0;
   });
 };
+
+export function restoreFilterConfig(
+  value?: Partial<FilterConfig>,
+): FilterConfig {
+  const strings = (v: unknown): string[] =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  const numbers = (v: unknown): number[] =>
+    Array.isArray(v)
+      ? v.filter(
+          (x): x is number => typeof x === "number" && Number.isFinite(x),
+        )
+      : [];
+  return {
+    statusList: strings(value?.statusList),
+    ownerList: strings(value?.ownerList).map((x) => x.toLowerCase()),
+    lengthList: numbers(value?.lengthList),
+    levelList: numbers(value?.levelList),
+    memoFilter:
+      value?.memoFilter === "with_memo" || value?.memoFilter === "no_memo"
+        ? value.memoFilter
+        : "all",
+    actionType:
+      value?.actionType === "register" || value?.actionType === "renew"
+        ? value.actionType
+        : "all",
+    // Legacy wrappedType is deliberately ignored: wrapper state cannot be
+    // translated into a protocol version without changing the filter meaning.
+    protocolType:
+      value?.protocolType === "v1" ||
+      value?.protocolType === "v2" ||
+      value?.protocolType === "unknown"
+        ? value.protocolType
+        : "all",
+  };
+}
