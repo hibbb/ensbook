@@ -3,7 +3,11 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faTrash, faPlus } from "@fortawesome/free-solid-svg-icons";
+import {
+  faTrash,
+  faPlus,
+  faChevronDown,
+} from "@fortawesome/free-solid-svg-icons";
 import { useTranslation } from "react-i18next";
 import { ThWrapper } from "./ThWrapper";
 import type { NameRecord } from "../../../types/ensNames";
@@ -116,13 +120,15 @@ export const ControlHeader = ({
         <Tooltip content={t("table.delete.tooltip")}>
           <button
             onClick={toggleOpen}
+            aria-label={t("table.delete.tooltip")}
+            aria-expanded={isOpen}
             className={`w-6 h-6 flex items-center justify-center rounded-md transition-all duration-200 ${
               isOpen
                 ? "bg-red-500 text-white"
                 : "text-red-400 hover:text-red-500 hover:bg-gray-50 cursor-pointer"
             }`}
           >
-            <FontAwesomeIcon icon={faTrash} size="sm" />
+            <FontAwesomeIcon icon={faChevronDown} size="sm" />
           </button>
         </Tooltip>
 

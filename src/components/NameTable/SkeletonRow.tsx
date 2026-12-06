@@ -16,10 +16,10 @@ export const SkeletonRow = () => (
       </div>
     </td>
 
-    {/* 状态列 (胶囊状) */}
+    {/* 状态列 */}
     <td>
       <div className="h-14 flex items-center">
-        <div className="h-6 w-16 bg-gray-200 rounded-full"></div>
+        <div className="h-6 w-16 bg-gray-200 rounded-lg"></div>
       </div>
     </td>
 

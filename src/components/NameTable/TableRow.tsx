@@ -50,7 +50,7 @@ export const TableRow = ({
       aria-label={t("common.loading")}
     >
       <span
-        className="h-3 w-16 rounded bg-gray-100 animate-pulse"
+        className="h-6 w-16 rounded-lg bg-gray-100 animate-pulse"
         aria-hidden="true"
       />
     </div>
