@@ -8,3 +8,11 @@ export function canonicalLabel(input: string): string {
   if (!label || label.includes(".")) throw new Error("Invalid .eth label");
   return label;
 }
+
+export function tryCanonicalLabel(input: string): string | null {
+  try {
+    return canonicalLabel(input);
+  } catch {
+    return null;
+  }
+}

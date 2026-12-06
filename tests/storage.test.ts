@@ -113,3 +113,29 @@ it("loads V2 preferences, keeps Mine-only backups and removes event subscription
   expect(listener).toHaveBeenCalledTimes(1);
   expect(firstTab.getBackupData().version).toBe(3);
 });
+
+it("preserves invalid historical names while reading and appending valid names", async () => {
+  const invalid = "old\u200dname";
+  const invalidNote = "note\u200donly";
+  const meta = { memo: "keep this note", level: 2, createdAt: 1, updatedAt: 1 };
+  values.set(
+    key,
+    JSON.stringify({
+      ...firstTab.getFullUserData(),
+      homeList: ["alpha", invalid],
+      metadata: { [invalid]: meta, [invalidNote]: meta },
+    }),
+  );
+  expect(firstTab.getFullUserData().homeList).toEqual(["alpha", invalid]);
+  await expect(firstTab.bulkAddToHome(["bravo"])).resolves.toBe(1);
+  const backup = firstTab.getBackupData();
+  expect(backup.homeList).toEqual(["alpha", invalid, "bravo"]);
+  expect(backup.metadata[invalid]).toEqual(meta);
+  expect(backup.metadata[invalidNote]).toEqual(meta);
+  await firstTab.importUserData({ ...backup, source: "ENSBook" }, "overwrite");
+  expect(firstTab.getBackupData().metadata[invalid]).toEqual(meta);
+
+  const before = values.get(key);
+  await expect(firstTab.bulkAddToHome(["new\u200dname"])).rejects.toThrow();
+  expect(values.get(key)).toBe(before);
+});

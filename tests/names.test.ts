@@ -43,7 +43,7 @@ vi.mock("../src/config/env", () => ({
 }));
 vi.mock("../src/i18n/config", () => ({ default: { t: (key: string) => key } }));
 vi.mock("react-hot-toast", () => ({
-  default: { success: mock.success, error: mock.error },
+  default: Object.assign(vi.fn(), { success: mock.success, error: mock.error }),
 }));
 
 const record = (label: string, fields: Partial<NameRecord> = {}) => ({
@@ -218,4 +218,17 @@ it("reports clipboard rejection without showing success", async () => {
   ).toBe(false);
   expect(mock.error).toHaveBeenCalledWith("common.copy_failed");
   expect(mock.success).not.toHaveBeenCalled();
+});
+
+it("keeps valid emoji joiners and skips malformed input without losing other names", () => {
+  const emoji = "👩‍💻👩‍💻👩‍💻";
+  expect(parseAndClassifyInputs(emoji).pureLabels).toEqual([emoji]);
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect(
+      parseAndClassifyInputs("alpha,broken\u200dname,bravo").pureLabels,
+    ).toEqual(["alpha", "bravo"]);
+  } finally {
+    log.mockRestore();
+  }
 });

@@ -349,6 +349,7 @@
     }
   },
   "storage": {
+    "invalid_names_preserved": "保存的数据中有 {{count}} 个名称暂时无法通过 ENS 名称校验，已保留原始记录和备注。可在设置中导出备份检查。",
     "quota_exceeded": "存储空间不足",
     "save_failed": "本次更改未能保存到浏览器。"
   },

@@ -13,6 +13,7 @@ import { NameListView } from "../components/NameListView"; // 🚀
 import { useNameRecords } from "../hooks/useEnsData";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { parseAndClassifyInputs } from "../utils/parseInputs";
+import { tryCanonicalLabel } from "../utils/labels";
 import { fetchLabels } from "../services/graph/fetchLabels";
 import {
   getFullUserData,
@@ -32,11 +33,20 @@ export const Home = () => {
   const userData = useSyncExternalStore(subscribeUserData, getFullUserData);
   const resolvedLabels = useMemo(
     () =>
-      [...userData.homeList].sort(
-        (a, b) =>
-          (userData.metadata[b]?.createdAt || 0) -
-          (userData.metadata[a]?.createdAt || 0),
-      ),
+      userData.homeList
+        .filter((label) => tryCanonicalLabel(label) !== null)
+        .sort(
+          (a, b) =>
+            (userData.metadata[b]?.createdAt || 0) -
+            (userData.metadata[a]?.createdAt || 0),
+        ),
+    [userData],
+  );
+  const invalidStoredNames = useMemo(
+    () =>
+      [
+        ...new Set([...userData.homeList, ...Object.keys(userData.metadata)]),
+      ].filter((label) => tryCanonicalLabel(label) === null).length,
     [userData],
   );
   const [inputValue, setInputValue] = useState("");
@@ -65,7 +75,14 @@ export const Home = () => {
       const fetchedLabels = await fetchLabels(classified);
 
       if (fetchedLabels.length > 0) {
-        const added = await bulkAddToHome(fetchedLabels);
+        let added: number;
+        try {
+          added = await bulkAddToHome(fetchedLabels);
+        } catch (error) {
+          console.error("保存名称失败:", error);
+          toast.error(t("storage.save_failed"));
+          return;
+        }
 
         if (!added) {
           toast(t("home.toast.all_exist"), { icon: "👌" });
@@ -110,6 +127,15 @@ export const Home = () => {
         onSubmit={() => handleSubmit()}
         onOpenHelp={() => setIsHelpOpen(true)}
       />
+
+      {invalidStoredNames > 0 && (
+        <div
+          role="alert"
+          className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800"
+        >
+          {t("storage.invalid_names_preserved", { count: invalidStoredNames })}
+        </div>
+      )}
 
       {hasContent && (
         <div className="flex-1 animate-in fade-in slide-in-from-bottom-8 duration-700 fill-mode-forwards pb-20">

@@ -6,7 +6,7 @@ import type {
 } from "../../types/userData";
 import type { EnsBookBackup } from "../../types/backup";
 import { MAX_MEMO_LENGTH } from "../../config/constants";
-import { canonicalLabel } from "../../utils/labels";
+import { canonicalLabel, tryCanonicalLabel } from "../../utils/labels";
 import { restoreFilterConfig } from "../../components/NameTable/utils";
 
 const STORAGE_KEY = "ensbook_user_data_v3";
@@ -77,14 +77,15 @@ function decode(value: unknown): EnsBookUserData {
       raw.homeList.map((entry: unknown) => {
         if (typeof entry !== "string")
           throw new Error("Invalid watchlist entry");
-        return canonicalLabel(entry);
+        // Retain historical names rejected by current ENS rules for backup and recovery.
+        return tryCanonicalLabel(entry) ?? entry;
       }),
     ),
   ];
 
   const metadata: Record<string, UserDomainMeta> = Object.create(null);
   for (const [key, item] of Object.entries(object(raw.metadata))) {
-    const label = canonicalLabel(key);
+    const label = tryCanonicalLabel(key) ?? key;
     const {
       memo = "",
       level = 0,

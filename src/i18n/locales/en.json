@@ -349,6 +349,7 @@
     }
   },
   "storage": {
+    "invalid_names_preserved": "{{count}} saved names cannot currently pass ENS validation. Their original entries and notes have been preserved. Export a backup in Settings to review them.",
     "quota_exceeded": "Storage quota exceeded",
     "save_failed": "Could not save your changes in this browser."
   },
