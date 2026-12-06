@@ -150,3 +150,18 @@ Use `pnpm preview` to inspect that bundle locally. Read-only ABIs are maintained
 - Discovery failures are reported separately from a successful empty result. Large owner lists are paginated.
 - Unknown dates and owners remain missing instead of receiving inferred values. Invalid dates cannot be used for reminders.
 - Existing V2/V3 user-data backups are supported. Merge combines local and imported data; overwrite replaces the saved configuration. Unreadable local storage is retained for recovery and automatic writes are blocked.
+
+## Releases
+
+Commit your development changes, then choose one release command:
+
+```sh
+pnpm release:patch
+# Or pnpm release:minor / pnpm release:major
+```
+
+Preview the steps with `pnpm release:patch --dry-run`. Preview mode reads local Git state and prints the planned commands.
+
+The script uses remote `hibbb`, synchronizes the remote branches, merges dev into main, updates the version and full changelog, runs formatting, lint, tests and the production build, creates a release commit and annotated tag, pushes main and that tag atomically, then synchronizes and pushes dev. Pushing main triggers the existing Vercel deployment workflow. Verify deployment results in Vercel.
+
+An actual release requires committed project changes. On failure, the script stops and preserves the current state. Inspect `git status` and continue from the failed step using the existing version, release commit and tag. If main was published but dev synchronization failed, follow the printed commands to finish syncing dev. An unpushed `chore(release)` commit blocks a new version bump until that release is completed.
