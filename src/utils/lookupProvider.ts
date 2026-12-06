@@ -10,7 +10,7 @@ import etherscanIcon from "../assets/lookups/etherscan-dark.svg";
 import openseaIcon from "../assets/lookups/opensea-dark.svg";
 import grailsIcon from "../assets/lookups/grails-light.png";
 import limoIcon from "../assets/lookups/limo-dark.svg";
-import dnsIcon from "../assets/lookups/dnssearch-dark.svg";
+import dnbrowserIcon from "../assets/lookups/dnbrowser-light.png";
 import ensAppIcon from "../assets/lookups/ens-app-light.png";
 import ensExplorerIcon from "../assets/lookups/ens-explorer-light.png";
 
@@ -89,10 +89,10 @@ export const LOOKUP_LINKS: LookupItem[] = [
   {
     key: "DNSRelated",
     getLabel: (r, t) => t("lookup.dns", { label: r.label }),
-    icon: dnsIcon,
+    icon: dnbrowserIcon,
     shouldShow: () => true,
     getLink: (r) =>
-      `https://instantdomainsearch.com/domain/extensions?q=${r.label}`,
+      `https://dnbrowser.com/?q=${encodeURIComponent(r.label)}&mode=exact&multi=false`,
   },
 ];
 
