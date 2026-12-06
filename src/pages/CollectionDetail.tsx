@@ -26,6 +26,7 @@ export const CollectionDetail = () => {
     loadingLabels,
     ownerLoadingLabels,
     historyUnavailable,
+    failedQueries,
     isError,
     refetch,
   } = useCollectionRecords(id || "");
@@ -53,6 +54,7 @@ export const CollectionDetail = () => {
 
       <NameListView
         historyUnavailable={historyUnavailable}
+        failedQueries={failedQueries}
         queryFailed={isError}
         onRetry={() => void refetch()}
         records={records}

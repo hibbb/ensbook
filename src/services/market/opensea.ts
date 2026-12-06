@@ -10,6 +10,18 @@ import { currentAsset } from "../../utils/ens";
 import type { NameRecord } from "../../types/ensNames";
 import type { SimpleMarketData } from "../../types/marketData";
 
+export type MarketSide = "listings" | "offers";
+export type MarketQuote = NonNullable<SimpleMarketData["listing"]>;
+
+export class MarketRequestError extends Error {
+  constructor(
+    message: string,
+    readonly retryAt = Date.now() + 60_000,
+  ) {
+    super(message);
+  }
+}
+
 const ALLOWED_CURRENCIES = ["ETH", "WETH", "USDC", "USDT", "DAI"];
 
 const getHeaders = () => {
@@ -30,7 +42,28 @@ export class RateLimiter {
   private isProcessing = false;
   // Conservative client-side request budget.
   private readonly MAX_RPS = 4;
-  private currentRequests = 0;
+  private requestTimes: number[] = [];
+  private blockedUntil = 0;
+  private rateLimitCount = 0;
+  private wakeUp?: () => void;
+
+  backoff(retryAfter: string | null) {
+    const now = Date.now();
+    const value = retryAfter?.trim() ?? "";
+    const delay = /^\d+$/.test(value)
+      ? Number(value) * 1000
+      : Date.parse(value) - now;
+    const fallback = Math.min(30_000 * 2 ** this.rateLimitCount, 300_000);
+    this.rateLimitCount = Math.min(this.rateLimitCount + 1, 4);
+    const wait =
+      delay > 0 && Number.isSafeInteger(now + delay) ? delay : fallback;
+    this.blockedUntil = Math.max(this.blockedUntil, now + wait);
+    return this.blockedUntil;
+  }
+
+  resetBackoff() {
+    this.rateLimitCount = 0;
+  }
 
   async enqueue<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
     signal?.throwIfAborted();
@@ -40,6 +73,7 @@ export class RateLimiter {
         if (index >= 0) {
           this.queue.splice(index, 1);
           reject(signal?.reason);
+          if (this.queue.length === 0) this.wakeUp?.();
         }
       };
       const task = () => {
@@ -61,15 +95,34 @@ export class RateLimiter {
     this.isProcessing = true;
 
     while (this.queue.length > 0) {
-      if (this.currentRequests >= this.MAX_RPS) {
-        // 达到每秒限制，等待 1 秒
-        await new Promise((r) => setTimeout(r, 1000));
-        this.currentRequests = 0;
+      const now = Date.now();
+      this.requestTimes = this.requestTimes.filter((time) => now - time < 1000);
+      const budgetWait =
+        this.requestTimes.length >= this.MAX_RPS
+          ? this.requestTimes[0] + 1000 - now
+          : 0;
+      const wait = Math.max(this.blockedUntil - now, budgetWait);
+      if (wait > 0) {
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(
+            () => {
+              this.wakeUp = undefined;
+              resolve();
+            },
+            Math.min(wait, 2_147_483_647),
+          );
+          this.wakeUp = () => {
+            clearTimeout(timer);
+            this.wakeUp = undefined;
+            resolve();
+          };
+        });
+        continue;
       }
 
       const task = this.queue.shift();
       if (task) {
-        this.currentRequests++;
+        this.requestTimes.push(Date.now());
         task(); // 异步执行，不阻塞队列
       }
     }
@@ -85,9 +138,9 @@ export const openSeaRateLimiter = new RateLimiter();
 // ==========================================
 async function fetchBestPrice(
   asset: NonNullable<ReturnType<typeof currentAsset>>,
-  side: "listings" | "offers",
+  side: MarketSide,
   signal?: AbortSignal,
-) {
+): Promise<MarketQuote | null> {
   const { tokenId, contract } = asset;
   const url = `${OPENSEA_API_BASE_URL}/${side}/collection/ens/nfts/${tokenId}/best?contract_address=${encodeURIComponent(contract)}`;
 
@@ -100,14 +153,25 @@ async function fetchBestPrice(
         : AbortSignal.timeout(8000),
     });
 
-    if (res.status === 404) return null;
-    if (!res.ok) return undefined;
+    if (res.status === 429) {
+      const retryAt = openSeaRateLimiter.backoff(
+        res.headers.get("Retry-After"),
+      );
+      throw new MarketRequestError("OpenSea rate limit reached", retryAt);
+    }
+    if (res.status === 404) {
+      openSeaRateLimiter.resetBackoff();
+      return null;
+    }
+    if (!res.ok) throw new MarketRequestError(`OpenSea HTTP ${res.status}`);
+    openSeaRateLimiter.resetBackoff();
 
     const data = await res.json();
     const priceObj =
       data?.price_per_item ?? data?.price?.current ?? data?.price;
 
-    if (!priceObj || !priceObj.value) return undefined;
+    if (!priceObj || !priceObj.value)
+      throw new MarketRequestError("Invalid OpenSea price");
 
     const currency = priceObj.currency;
 
@@ -115,59 +179,44 @@ async function fetchBestPrice(
       typeof currency !== "string" ||
       !ALLOWED_CURRENCIES.includes(currency.toUpperCase())
     ) {
-      return undefined;
+      throw new MarketRequestError("Unsupported OpenSea currency");
     }
 
     const decimals = priceObj.decimals;
     if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36)
-      return undefined;
+      throw new MarketRequestError("Invalid OpenSea decimals");
     const value = priceObj.value;
     const amount = parseFloat(formatUnits(BigInt(value), decimals));
 
-    if (!Number.isFinite(amount) || amount <= 0) return undefined;
+    if (!Number.isFinite(amount) || amount <= 0)
+      throw new MarketRequestError("Invalid OpenSea amount");
     return {
       amount,
       currency: currency.toUpperCase(),
       url: `${OPENSEA_WEB_BASE_URL}/assets/ethereum/${contract}/${tokenId}`,
     };
-  } catch {
+  } catch (error) {
     signal?.throwIfAborted();
-    return undefined;
+    if (error instanceof MarketRequestError) throw error;
+    throw new MarketRequestError("OpenSea request failed");
   }
 }
 
 // ==========================================
 // 3. 暴露给 Hook 的单条记录获取函数
 // ==========================================
-export async function fetchSingleMarketData(
+export async function fetchMarketPrice(
   record: NameRecord,
+  side: MarketSide,
   signal?: AbortSignal,
-): Promise<SimpleMarketData | null> {
+): Promise<MarketQuote | null> {
   signal?.throwIfAborted();
   const asset = currentAsset(record);
   if (!OPENSEA_API_KEY || record.protocol !== "v1" || !asset) return null;
-
-  // 使用全局限流器包裹请求
-  const [listing, offer] = await Promise.all([
-    openSeaRateLimiter.enqueue(
-      () => fetchBestPrice(asset, "listings", signal),
-      signal,
-    ),
-    openSeaRateLimiter.enqueue(
-      () => fetchBestPrice(asset, "offers", signal),
-      signal,
-    ),
-  ]);
+  const price = await openSeaRateLimiter.enqueue(
+    () => fetchBestPrice(asset, side, signal),
+    signal,
+  );
   signal?.throwIfAborted();
-
-  if (listing === null && offer === null) return null;
-
-  const result: SimpleMarketData = {
-    listingUnavailable: listing === undefined,
-    offerUnavailable: offer === undefined,
-  };
-  if (listing) result.listing = listing;
-  if (offer) result.offer = offer;
-
-  return result;
+  return price;
 }

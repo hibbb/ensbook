@@ -19,7 +19,6 @@ import { fetchNameHistory } from "../src/services/graph/fetchNameRecords";
 import { generateICS, generateGoogleCalendarUrl } from "../src/utils/calendar";
 import { displayNumber } from "../src/utils/format";
 import { copyText } from "../src/utils/copyText";
-import { fetchSingleMarketData } from "../src/services/market/opensea";
 import type { NameRecord } from "../src/types/ensNames";
 import type { TFunction } from "i18next";
 
@@ -169,6 +168,8 @@ it("excludes a confirmed transfer or release and keeps a pending or grace holdin
 });
 
 it("keeps a valid bid visible when the listing is rate limited", async () => {
+  vi.resetModules();
+  const { fetchMarketPrice } = await import("../src/services/market/opensea");
   const fetch = vi.fn(async (url: string) =>
     url.includes("/listings/")
       ? new Response("", { status: 429 })
@@ -177,22 +178,25 @@ it("keeps a valid bid visible when the listing is rate limited", async () => {
         }),
   );
   vi.stubGlobal("fetch", fetch);
-  const result = await fetchSingleMarketData(
-    record("alpha", { v1WrapperState: "unwrapped" }),
-  );
-  expect(result?.listingUnavailable).toBe(true);
-  expect(result?.offer?.amount).toBe(0.0004);
-  expect(displayNumber(result!.offer!.amount)).toBe("0.0004");
+  const name = record("alpha", { v1WrapperState: "unwrapped" });
+  const listing = fetchMarketPrice(name, "listings").catch((error) => error);
+  const offer = await fetchMarketPrice(name, "offers");
+  expect(await listing).toBeInstanceOf(Error);
+  expect(offer?.amount).toBe(0.0004);
+  expect(displayNumber(offer!.amount)).toBe("0.0004");
 });
 
 it("distinguishes confirmed empty markets from unavailable ones", async () => {
+  vi.resetModules();
+  const { fetchMarketPrice } = await import("../src/services/market/opensea");
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => new Response("", { status: 404 })),
   );
   expect(
-    await fetchSingleMarketData(
+    await fetchMarketPrice(
       record("alpha", { v1WrapperState: "unwrapped" }),
+      "listings",
     ),
   ).toBeNull();
 });

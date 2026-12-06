@@ -112,6 +112,7 @@ export const Account = () => {
     loadingLabels,
     ownerLoadingLabels,
     historyUnavailable,
+    failedQueries,
     isError: isRecordsError,
     refetch,
   } = useNameRecords(labelsToQuery);
@@ -158,7 +159,11 @@ export const Account = () => {
         </div>
         <div>
           <h2 className="text-lg font-sans font-semibold text-text-main">
-            {t("common.query_failed")}
+            {t(
+              isResolveError || resolvedAddress === null
+                ? "common.account_resolution_failed"
+                : "common.name_list_unavailable",
+            )}
           </h2>
           <p className="text-sm text-gray-400 mt-1 font-mono">{input}</p>
           <button
@@ -264,6 +269,11 @@ export const Account = () => {
 
       <NameListView
         historyUnavailable={historyUnavailable}
+        failedQueries={{
+          ...failedQueries,
+          portfolio: isFetchError,
+          accountResolution: isResolveError || resolvedAddress === null,
+        }}
         queryFailed={isError || isRecordsError}
         onRetry={() => {
           void refetchResolve();

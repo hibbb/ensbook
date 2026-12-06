@@ -1,5 +1,14 @@
 {
   "common": {
+    "query_failed_details": "{{fields}}未能更新，相关数据可能缺失或过期，请重试。",
+    "query_fields": {
+      "nameState": "部分名称的链上信息（状态、有效期、版本及所有者）",
+      "ownership": "部分 V1 名称的所有者及包装信息",
+      "portfolio": "名称持仓列表",
+      "accountResolution": "账户地址解析"
+    },
+    "account_resolution_failed": "暂时无法解析该账户的地址，请检查输入或重试。",
+    "name_list_unavailable": "暂时无法获取该账户的名称持仓列表，请重试。",
     "history_unavailable": "部分注册历史暂时无法获取。注册日期可能暂缺，曾注册的名称可能显示为“可注册”。",
     "query_failed": "查询失败，已显示的结果可能不是最新数据，请重试。",
     "cancel": "取消",

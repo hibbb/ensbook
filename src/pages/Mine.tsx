@@ -56,6 +56,7 @@ export const Mine = () => {
     loadingLabels,
     ownerLoadingLabels,
     historyUnavailable,
+    failedQueries,
     isError: isQueryError,
     refetch,
   } = useNameRecords(labelsToQuery);
@@ -131,6 +132,7 @@ export const Mine = () => {
 
       <NameListView
         historyUnavailable={historyUnavailable}
+        failedQueries={{ ...failedQueries, portfolio: isResolveError }}
         queryFailed={isError}
         onRetry={() => {
           void refetchLabels();

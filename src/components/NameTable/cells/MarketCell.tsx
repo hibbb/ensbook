@@ -81,10 +81,18 @@ export const MarketCell = ({ data, isLoading, status }: MarketCellProps) => {
       ) : (
         <div className="text-xs text-gray-500 italic">
           {t(
-            data.listingUnavailable
-              ? "market.listing_unavailable"
-              : "market.no_listing",
+            data.listingLoading
+              ? "common.loading"
+              : data.listingUnavailable
+                ? "market.listing_unavailable"
+                : "market.no_listing",
           )}
+        </div>
+      )}
+
+      {data.listing && data.listingUnavailable && (
+        <div className="text-xs text-gray-500">
+          {t("market.listing_unavailable")}
         </div>
       )}
 
@@ -109,9 +117,9 @@ export const MarketCell = ({ data, isLoading, status }: MarketCellProps) => {
         </div>
       )}
 
-      {data.offerUnavailable && (
+      {(data.offerUnavailable || data.offerLoading) && (
         <div className="text-xs text-gray-500">
-          {t("market.offer_unavailable")}
+          {t(data.offerLoading ? "common.loading" : "market.offer_unavailable")}
         </div>
       )}
 

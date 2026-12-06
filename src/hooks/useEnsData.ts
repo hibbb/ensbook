@@ -291,14 +291,15 @@ function useRecords(input: string[], scope: string[]) {
     [ownerRecords, ownership.isFetching, ownerMap],
   );
 
+  const nameStateFailed = rpc.isError || !!rpc.data?.some((r) => r.stale);
   return {
     ...rpc,
     data,
     loadingLabels,
     ownerLoadingLabels,
     historyUnavailable: history.isError,
-    isError:
-      rpc.isError || ownership.isError || !!rpc.data?.some((r) => r.stale),
+    failedQueries: { nameState: nameStateFailed, ownership: ownership.isError },
+    isError: nameStateFailed || ownership.isError,
     refetch: (options?: RefetchOptions) => {
       return rpc.refetch(options).then((result) => {
         if (!result.isError && SUBGRAPH_URL) {

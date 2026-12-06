@@ -1,5 +1,14 @@
 {
   "common": {
+    "query_failed_details": "Could not update {{fields}}. Related data may be missing or out of date. Please retry.",
+    "query_fields": {
+      "nameState": "on-chain details for some names (status, expiry, version and owner)",
+      "ownership": "V1 owner and wrapping details for some names",
+      "portfolio": "the name portfolio",
+      "accountResolution": "account address resolution"
+    },
+    "account_resolution_failed": "Could not resolve this account address. Check the input or retry.",
+    "name_list_unavailable": "Could not retrieve this account’s name portfolio. Please retry.",
     "history_unavailable": "Some registration history is unavailable. Registration dates may be missing, and previously registered names may appear as available.",
     "query_failed": "The query failed. Displayed results may be out of date. Please retry.",
     "cancel": "Cancel",

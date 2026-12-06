@@ -59,6 +59,7 @@ export const Home = () => {
     loadingLabels,
     ownerLoadingLabels,
     historyUnavailable,
+    failedQueries,
     isError: queryFailed,
     refetch,
   } = useNameRecords(resolvedLabels);
@@ -141,6 +142,7 @@ export const Home = () => {
         <div className="flex-1 animate-in fade-in slide-in-from-bottom-8 duration-700 fill-mode-forwards pb-20">
           <NameListView
             historyUnavailable={historyUnavailable}
+            failedQueries={failedQueries}
             queryFailed={queryFailed}
             onRetry={() => void refetch()}
             records={mergedRecords}

@@ -26,6 +26,12 @@ interface NameListViewProps {
   loadingLabels?: ReadonlySet<string>;
   ownerLoadingLabels?: ReadonlySet<string>;
   queryFailed?: boolean;
+  failedQueries?: {
+    nameState?: boolean;
+    ownership?: boolean;
+    portfolio?: boolean;
+    accountResolution?: boolean;
+  };
   historyUnavailable?: boolean;
   onRetry?: () => void;
 
@@ -48,6 +54,7 @@ export const NameListView = ({
   loadingLabels,
   ownerLoadingLabels,
   queryFailed = false,
+  failedQueries = {},
   historyUnavailable = false,
   onRetry,
   viewStateKey,
@@ -58,6 +65,18 @@ export const NameListView = ({
   onBatchDelete,
 }: NameListViewProps) => {
   const { t } = useTranslation();
+  const failedFields = Object.entries(failedQueries)
+    .filter(([, failed]) => failed)
+    .map(([field]) => t(`common.query_fields.${field}`));
+  const failureMessages = [];
+  if (queryFailed) {
+    failureMessages.push(
+      failedFields.length
+        ? t("common.query_failed_details", { fields: failedFields.join(" / ") })
+        : t("common.query_failed"),
+    );
+  }
+  if (historyUnavailable) failureMessages.push(t("common.history_unavailable"));
 
   // 1. 视图状态管理 (传入 viewStateKey)
   const tableView = useNameTableView(records, viewStateKey);
@@ -97,13 +116,7 @@ export const NameListView = ({
           role="alert"
           className="mb-4 flex items-center gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800"
         >
-          <span>
-            {t(
-              queryFailed
-                ? "common.query_failed"
-                : "common.history_unavailable",
-            )}
-          </span>
+          <span>{failureMessages.join(" ")}</span>
           {onRetry && (
             <button type="button" onClick={onRetry} className="text-link">
               {t("common.retry")}
