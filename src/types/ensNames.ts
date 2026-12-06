@@ -16,6 +16,8 @@ export interface NameRecord {
    * - Unknown: 状态未知 (网络错误或数据缺失)
    */
   status: "Active" | "Grace" | "Premium" | "Released" | "Available" | "Unknown";
+  /** Latest RPC read failed; displayed facts may be from an earlier block. */
+  stale?: boolean;
   /** Current registration eligibility, separate from lifecycle/history. */
   registrationEligibility: "eligible" | "ineligible" | "unknown";
   /** Protocol currently authoritative for this name. */

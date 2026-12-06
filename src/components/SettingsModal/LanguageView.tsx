@@ -9,9 +9,14 @@ import { updateSettings } from "../../services/storage/userStore";
 export const LanguageView = () => {
   const { t, i18n } = useTranslation();
 
-  const handleLanguageChange = (lang: "en" | "zh") => {
-    i18n.changeLanguage(lang);
-    updateSettings({ locale: lang });
+  const handleLanguageChange = async (lang: "en" | "zh") => {
+    try {
+      await updateSettings({ locale: lang });
+      await i18n.changeLanguage(lang);
+    } catch {
+      toast.error(t("storage.save_failed"));
+      return;
+    }
 
     const messages = {
       en: "Language switched to English",

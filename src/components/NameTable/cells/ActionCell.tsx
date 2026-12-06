@@ -34,17 +34,20 @@ export function ActionCell({
           aria-hidden="true"
         />
       </a>
-      {renewable && onReminder && record.expiryTime > 0 && (
-        <button
-          type="button"
-          className="text-amber-500"
-          title={t("table.cell.set_reminder")}
-          aria-label={t("table.cell.set_reminder")}
-          onClick={() => onReminder(record)}
-        >
-          <FontAwesomeIcon icon={faBell} size="xs" />
-        </button>
-      )}
+      {renewable &&
+        onReminder &&
+        (record.status === "Grace" ? record.releaseTime : record.expiryTime) >
+          Date.now() / 1000 && (
+          <button
+            type="button"
+            className="text-amber-500"
+            title={t("table.cell.set_reminder")}
+            aria-label={t("table.cell.set_reminder")}
+            onClick={() => onReminder(record)}
+          >
+            <FontAwesomeIcon icon={faBell} size="xs" />
+          </button>
+        )}
     </div>
   );
 }

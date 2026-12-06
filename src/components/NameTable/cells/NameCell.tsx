@@ -97,7 +97,7 @@ export const NameCell = ({
           </div>
         )}
 
-        <MemoEditor label={record.label} />
+        <MemoEditor label={record.label} memo={record.memo || ""} />
       </div>
     </div>
   );

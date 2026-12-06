@@ -46,7 +46,7 @@ Wallet connection is handled there. Configure addresses to observe in Mine.
 
 ### 🔍 **Intelligent Table Views**
 
-- **Multi-Dimensional Filtering**: Drill down into your data by **Status** (Available, Grace, Premium), **Length**, **Wrapped State**, **Ownership**, or **Memo** presence.
+- **Multi-Dimensional Filtering**: Drill down into your data by **Status** (Available, Grace, Premium), **Length**, **Protocol Version**, **Ownership**, or **Memo** presence.
 - **Sorting**: Sort by expiry date, registration date, name, length, owner or level. Missing dates sort after known dates.
 - **Context Awareness**: View states (filters & sorting) are saved independently for each collection, remembering exactly how you left them.
 
@@ -65,7 +65,7 @@ ENSBook designs two complementary workspaces for different user needs:
 ### ENSv1 and ENSv2
 
 - Current owners, expiry dates and registration eligibility come from RPC reads at a single block. The Graph supplements historical dates and address/owner discovery.
-- V1 wrapped and unwrapped names retain their wrapper classification. V2 names carry a `v2` marker, and unknown wrapper states are excluded from the unwrapped filter.
+- Filter by V1, V2 or unknown version. V2 names carry a `v2` marker. Bulk deletion by wrapper state applies to matching V1 rows in the filtered list.
 - The owner column displays the name holder, including the actual holder of a wrapped name. A missing owner is shown as a placeholder.
 - V1 and V2 lifecycle calculations use their respective grace periods. Registration eligibility is checked separately from historical lifecycle information.
 
@@ -92,8 +92,8 @@ The Action column opens the selected name directly in the official ENS App:
 | Renew a V2 name | `https://app.ens.domains/renew/{name}.eth`    |
 
 If a renewable name's protocol version is unknown, its link opens the official name details page.
-The name itself also links to that details page. ENSBook provides no wallet connection or transaction signing.
-Expiry reminders can be exported as an ICS file or opened in Google Calendar.
+Use the Info column to open ENS App or ENS Explorer, or hover over the name to copy it. ENSBook provides no wallet connection or transaction signing.
+Reminders use the registration expiry or, during grace, the renewal deadline. Selected advance notifications are included in the ICS file. Google Calendar notifications can be set in the event editor.
 
 ### Market and Lookup Links
 

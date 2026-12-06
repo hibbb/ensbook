@@ -38,7 +38,14 @@ export const ReminderModal = ({
   const [selectedReminders, setSelectedReminders] = useState<number[]>([30, 7]);
   const { t } = useTranslation();
 
-  if (!record || !timestamp(record.expiryTime)) return null;
+  if (!record) return null;
+  const grace = record.status === "Grace";
+  const deadline = grace ? record.releaseTime : record.expiryTime;
+  const now = Date.now() / 1000;
+  if (!timestamp(deadline) || deadline <= now) return null;
+  const future = selectedReminders.filter(
+    (days) => deadline - days * 86400 > now,
+  );
 
   const handleToggleReminder = (days: number) => {
     setSelectedReminders((prev) =>
@@ -49,8 +56,9 @@ export const ReminderModal = ({
   const handleDownloadICS = () => {
     const icsContent = generateICS(
       `${record.label}.eth`,
-      record.expiryTime,
-      selectedReminders,
+      deadline,
+      future,
+      grace,
     );
     downloadICS(icsContent, `${record.label}.eth-renewal.ics`);
     onClose();
@@ -59,9 +67,10 @@ export const ReminderModal = ({
   const handleGoogleCalendar = () => {
     const url = generateGoogleCalendarUrl(
       `${record.label}.eth`,
-      record.expiryTime,
+      deadline,
+      grace,
     );
-    window.open(url, "_blank");
+    window.open(url, "_blank", "noopener,noreferrer");
     onClose();
   };
 
@@ -70,6 +79,7 @@ export const ReminderModal = ({
     { label: t("transaction.reminder.opt.1w"), value: 7 },
     { label: t("transaction.reminder.opt.3d"), value: 3 },
     { label: t("transaction.reminder.opt.1d"), value: 1 },
+    { label: t("transaction.reminder.opt.at"), value: 0 },
   ];
 
   return (
@@ -93,10 +103,14 @@ export const ReminderModal = ({
 
         <div className="bg-orange-50/50 rounded-lg p-3 border border-orange-100 text-center">
           <span className="text-xs text-orange-600 uppercase font-sans font-semibold tracking-wider block mb-1">
-            {t("transaction.reminder.expiration_date")}
+            {t(
+              grace
+                ? "transaction.reminder.grace_deadline"
+                : "transaction.reminder.expiration_date",
+            )}
           </span>
           <span className="text-orange-900 font-sans font-semibold">
-            {formatExpiry(record.expiryTime)}
+            {formatExpiry(deadline)}
           </span>
         </div>
 
@@ -105,7 +119,9 @@ export const ReminderModal = ({
             {t("transaction.reminder.remind_before")}
           </label>
           <div className="grid grid-cols-2 gap-3">
-            {REMINDER_OPTIONS.map((opt) => {
+            {REMINDER_OPTIONS.filter(
+              (opt) => deadline - opt.value * 86400 > now,
+            ).map((opt) => {
               const isSelected = selectedReminders.includes(opt.value);
               return (
                 <button
@@ -131,13 +147,16 @@ export const ReminderModal = ({
       <div className="p-6 pt-0 flex flex-col gap-3">
         <button
           onClick={handleDownloadICS}
-          disabled={selectedReminders.length === 0}
+          disabled={future.length === 0}
           className="w-full py-3 bg-text-main/90 text-white rounded-lg font-sans font-semibold text-sm hover:bg-text-main transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-lg shadow-gray-200"
         >
           <FontAwesomeIcon icon={faDownload} />
           {t("transaction.reminder.btn.download")}
         </button>
 
+        <p className="text-xs text-gray-500">
+          {t("transaction.reminder.google_note")}
+        </p>
         <button
           onClick={handleGoogleCalendar}
           className="w-full py-3 bg-white border border-gray-200 text-text-main rounded-lg font-sans font-semibold text-sm hover:bg-gray-50 hover:border-gray-300 transition-all active:scale-95 flex items-center justify-center gap-2"

@@ -3,18 +3,13 @@ import { timestamp } from "./lifecycle";
 
 import i18n from "../i18n/config";
 
-/**
- * 格式化日期为 ICS 格式 (YYYYMMDDTHHMMSSZ)
- * 使用 UTC 时间，去除标点和毫秒
- */
-const formatDateToICS = (date: Date): string => {
-  return date.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
-};
+import { formatDateToICS } from "./format";
 
 export const generateICS = (
   name: string,
   expiryTimestamp: number,
   reminders: number[] = [30, 7],
+  grace = false,
 ): string => {
   if (!timestamp(expiryTimestamp)) throw new Error("Invalid reminder expiry");
   const expiryDate = new Date(expiryTimestamp * 1000);
@@ -26,21 +21,27 @@ export const generateICS = (
 
   const summary = i18n.t("calendar.summary", { name });
 
-  const description = i18n.t("calendar.description", {
-    name,
-    date: expiryDate.toLocaleString(),
-  });
+  const description = i18n.t(
+    grace ? "calendar.grace_description" : "calendar.description",
+    {
+      name,
+      date: expiryDate.toLocaleString(),
+    },
+  );
 
   const alarms = reminders
     .map((days) => {
-      const alarmDesc = i18n.t("calendar.alarm_desc", { name, days });
+      const alarmDesc = i18n.t(
+        grace ? "calendar.grace_alarm" : "calendar.alarm_desc",
+        { name, days },
+      );
 
       // 优化：使用 CRLF (\r\n) 符合 RFC 5545 标准
       return [
         "BEGIN:VALARM",
         "ACTION:DISPLAY",
         `DESCRIPTION:${alarmDesc}`,
-        `TRIGGER:-P${days}D`,
+        days === 0 ? "TRIGGER:PT0S" : `TRIGGER:-P${days}D`,
         "END:VALARM",
       ].join("\r\n");
     })
@@ -72,6 +73,7 @@ export const generateICS = (
 export const generateGoogleCalendarUrl = (
   name: string,
   expiryTimestamp: number,
+  grace = false,
 ): string => {
   if (!timestamp(expiryTimestamp)) throw new Error("Invalid reminder expiry");
   const expiryDate = new Date(expiryTimestamp * 1000);
@@ -81,7 +83,7 @@ export const generateGoogleCalendarUrl = (
   const text = encodeURIComponent(i18n.t("calendar.summary", { name }));
 
   const details = encodeURIComponent(
-    i18n.t("calendar.description", {
+    i18n.t(grace ? "calendar.grace_description" : "calendar.description", {
       name,
       date: expiryDate.toLocaleString(),
     }),

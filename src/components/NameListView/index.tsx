@@ -5,17 +5,19 @@ import { useCallback, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { NameRecord } from "../../types/ensNames";
-import type { DeleteCriteria } from "../NameTable/types";
+import type { DeleteSelection } from "../NameTable/types";
 
 // Hooks
 import { useNameTableView } from "../NameTable/useNameTableView";
-import { useOptimisticLevelUpdate } from "../../hooks/useOptimisticLevelUpdate";
 
 // Components
 import { NameTable } from "../NameTable";
 
 // Services
-import { addToHome, getHomeLabels } from "../../services/storage/userStore";
+import {
+  bulkAddToHome,
+  updateDomainMeta,
+} from "../../services/storage/userStore";
 
 interface NameListViewProps {
   // 1. 数据源
@@ -24,6 +26,7 @@ interface NameListViewProps {
   loadingLabels?: ReadonlySet<string>;
   ownerLoadingLabels?: ReadonlySet<string>;
   queryFailed?: boolean;
+  historyUnavailable?: boolean;
   onRetry?: () => void;
 
   // 2. 视图状态 Key (必填)
@@ -36,7 +39,7 @@ interface NameListViewProps {
 
   // 4. 回调
   onDelete?: (record: NameRecord) => void;
-  onBatchDelete?: (criteria: DeleteCriteria) => void;
+  onBatchDelete?: (selection: DeleteSelection) => void;
 }
 
 export const NameListView = ({
@@ -45,6 +48,7 @@ export const NameListView = ({
   loadingLabels,
   ownerLoadingLabels,
   queryFailed = false,
+  historyUnavailable = false,
   onRetry,
   viewStateKey,
   showCollectionTags = true,
@@ -62,24 +66,25 @@ export const NameListView = ({
   const [reminder, setReminder] = useState<NameRecord | null>(null);
 
   // 3. 等级更新管理
-  const updateLevel = useOptimisticLevelUpdate();
   const handleLevelChange = useCallback(
-    (record: NameRecord, newLevel: number) => {
-      updateLevel(record, newLevel);
+    async (record: NameRecord, newLevel: number) => {
+      try {
+        await updateDomainMeta(record.label, { level: newLevel });
+      } catch {
+        toast.error(t("storage.save_failed"));
+      }
     },
-    [updateLevel],
+    [t],
   );
 
-  // 4. 通用处理：添加到首页
   const handleAddToHome = useCallback(
-    (record: NameRecord) => {
-      const currentList = getHomeLabels();
-      const exists = currentList.includes(record.label);
-      addToHome(record.label);
-      if (exists) {
-        toast(t("home.toast.all_exist"), { icon: "👌" });
-      } else {
-        toast.success(t("home.toast.add_success", { count: 1 }));
+    async (record: NameRecord) => {
+      try {
+        const added = await bulkAddToHome([record.label]);
+        if (added) toast.success(t("home.toast.add_success", { count: added }));
+        else toast(t("home.toast.all_exist"), { icon: "👌" });
+      } catch {
+        toast.error(t("storage.save_failed"));
       }
     },
     [t],
@@ -87,12 +92,18 @@ export const NameListView = ({
 
   return (
     <>
-      {queryFailed && (
+      {(queryFailed || historyUnavailable) && (
         <div
           role="alert"
           className="mb-4 flex items-center gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800"
         >
-          <span>{t("common.query_failed")}</span>
+          <span>
+            {t(
+              queryFailed
+                ? "common.query_failed"
+                : "common.history_unavailable",
+            )}
+          </span>
           {onRetry && (
             <button type="button" onClick={onRetry} className="text-link">
               {t("common.retry")}

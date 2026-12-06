@@ -11,7 +11,11 @@ import { NameListView } from "../components/NameListView"; // 🚀
 // Hooks & Services
 import { useNameRecords } from "../hooks/useEnsData";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
-import { useMyCollectionSource } from "../hooks/useMyCollectionSource";
+import { useSyncExternalStore } from "react";
+import {
+  getMyCollectionSource,
+  subscribeUserData,
+} from "../services/storage/userStore";
 import { parseAndClassifyInputs } from "../utils/parseInputs";
 import { fetchLabels } from "../services/graph/fetchLabels";
 import { ENS_LABELS_QUERY_VERSION } from "../config/constants";
@@ -34,7 +38,7 @@ export const Mine = () => {
   const { t } = useTranslation();
   useDocumentTitle("Mine");
 
-  const source = useMyCollectionSource();
+  const source = useSyncExternalStore(subscribeUserData, getMyCollectionSource);
   const hasSource = !!source && source.length > 0;
 
   const {
@@ -51,6 +55,7 @@ export const Mine = () => {
     isLoading: isQuerying,
     loadingLabels,
     ownerLoadingLabels,
+    historyUnavailable,
     isError: isQueryError,
     refetch,
   } = useNameRecords(labelsToQuery);
@@ -125,6 +130,7 @@ export const Mine = () => {
       </header>
 
       <NameListView
+        historyUnavailable={historyUnavailable}
         queryFailed={isError}
         onRetry={() => {
           void refetchLabels();

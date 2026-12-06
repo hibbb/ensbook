@@ -1,6 +1,6 @@
 // src/pages/Home.tsx
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo, useSyncExternalStore } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 
@@ -15,23 +15,29 @@ import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { parseAndClassifyInputs } from "../utils/parseInputs";
 import { fetchLabels } from "../services/graph/fetchLabels";
 import {
-  getHomeLabels,
+  getFullUserData,
+  subscribeUserData,
   bulkAddToHome,
-  removeFromHome,
   bulkRemoveFromHome,
-  clearHomeList,
 } from "../services/storage/userStore";
 
 // Types
 import type { NameRecord } from "../types/ensNames";
-import type { DeleteCriteria } from "../components/NameTable/types";
+import type { DeleteSelection } from "../components/NameTable/types";
 
 export const Home = () => {
   const { t } = useTranslation();
   useDocumentTitle("Home");
 
-  const [resolvedLabels, setResolvedLabels] = useState<string[]>(() =>
-    getHomeLabels(),
+  const userData = useSyncExternalStore(subscribeUserData, getFullUserData);
+  const resolvedLabels = useMemo(
+    () =>
+      [...userData.homeList].sort(
+        (a, b) =>
+          (userData.metadata[b]?.createdAt || 0) -
+          (userData.metadata[a]?.createdAt || 0),
+      ),
+    [userData],
   );
   const [inputValue, setInputValue] = useState("");
   const [isResolving, setIsResolving] = useState(false);
@@ -42,6 +48,7 @@ export const Home = () => {
     isLoading: isLoadingRecords,
     loadingLabels,
     ownerLoadingLabels,
+    historyUnavailable,
     isError: queryFailed,
     refetch,
   } = useNameRecords(resolvedLabels);
@@ -50,7 +57,7 @@ export const Home = () => {
 
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!inputValue.trim()) return;
+    if (isResolving || !inputValue.trim()) return;
 
     setIsResolving(true);
     try {
@@ -58,18 +65,13 @@ export const Home = () => {
       const fetchedLabels = await fetchLabels(classified);
 
       if (fetchedLabels.length > 0) {
-        const currentSet = new Set(resolvedLabels);
-        const newUniqueLabels = fetchedLabels.filter((l) => !currentSet.has(l));
+        const added = await bulkAddToHome(fetchedLabels);
 
-        if (newUniqueLabels.length === 0) {
+        if (!added) {
           toast(t("home.toast.all_exist"), { icon: "👌" });
         } else {
-          bulkAddToHome(newUniqueLabels);
-          setResolvedLabels(getHomeLabels());
-          toast.success(
-            t("home.toast.add_success", { count: newUniqueLabels.length }),
-          );
-          setInputValue("");
+          toast.success(t("home.toast.add_success", { count: added }));
+          setInputValue((current) => (current === inputValue ? "" : current));
         }
       } else {
         toast(t("home.toast.no_valid"), { icon: "🤔" });
@@ -82,65 +84,21 @@ export const Home = () => {
     }
   };
 
-  const handleDelete = useCallback((record: NameRecord) => {
-    removeFromHome(record.label);
-    setResolvedLabels((prev) => prev.filter((l) => l !== record.label));
-  }, []);
-
   const handleBatchDelete = useCallback(
-    (criteria: DeleteCriteria) => {
-      const targetRecords = mergedRecords;
-      if (!targetRecords) return;
-
-      const { type, value } = criteria;
-
-      if (type === "all") {
-        if (window.confirm(t("home.toast.clear_confirm"))) {
-          clearHomeList();
-          setResolvedLabels([]);
-        }
+    async (selection: DeleteSelection) => {
+      if (selection === "all" && !window.confirm(t("home.toast.clear_confirm")))
         return;
+      try {
+        await bulkRemoveFromHome(selection);
+        toast.success(t("home.toast.delete_success"));
+      } catch {
+        toast.error(t("storage.save_failed"));
       }
-
-      let labelsToDelete = new Set<string>();
-
-      switch (type) {
-        case "status":
-          labelsToDelete = new Set(
-            targetRecords.filter((r) => r.status === value).map((r) => r.label),
-          );
-          break;
-        case "length":
-          labelsToDelete = new Set(
-            targetRecords
-              .filter((r) => r.label.length === value)
-              .map((r) => r.label),
-          );
-          break;
-        case "wrapped": {
-          const isWrapped = value as boolean;
-          labelsToDelete = new Set(
-            targetRecords
-              .filter(
-                (r) =>
-                  r.v1WrapperState === (isWrapped ? "wrapped" : "unwrapped"),
-              )
-              .map((r) => r.label),
-          );
-          break;
-        }
-      }
-
-      if (labelsToDelete.size === 0) return;
-
-      bulkRemoveFromHome(Array.from(labelsToDelete));
-      setResolvedLabels((prev) =>
-        prev.filter((label) => !labelsToDelete.has(label)),
-      );
-      toast.success(t("home.toast.delete_success"));
     },
-    [mergedRecords, t],
+    [t],
   );
+  const handleDelete = (record: NameRecord) =>
+    void handleBatchDelete([record.label]);
 
   return (
     <div className="max-w-7xl mx-auto lg:px-4 relative min-h-[85vh] flex flex-col">
@@ -156,6 +114,7 @@ export const Home = () => {
       {hasContent && (
         <div className="flex-1 animate-in fade-in slide-in-from-bottom-8 duration-700 fill-mode-forwards pb-20">
           <NameListView
+            historyUnavailable={historyUnavailable}
             queryFailed={queryFailed}
             onRetry={() => void refetch()}
             records={mergedRecords}

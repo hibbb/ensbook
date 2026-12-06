@@ -1,11 +1,17 @@
 // src/components/NameTable/useNameTableView.tsx
 
-import { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { useMemo, useCallback, useSyncExternalStore } from "react";
 import type { NameRecord } from "../../types/ensNames";
 import { isRenewable, isRegistrationEligible } from "../../utils/ens";
 import type { SortField, SortConfig, FilterConfig } from "./types";
-import { processNameRecords, restoreFilterConfig } from "./utils";
-import { getViewState, saveViewState } from "../../services/storage/userStore";
+import { processNameRecords } from "./utils";
+import toast from "react-hot-toast";
+import { useTranslation } from "react-i18next";
+import {
+  getFullUserData,
+  subscribeUserData,
+  saveViewState,
+} from "../../services/storage/userStore";
 import type { PageViewState } from "../../types/userData";
 
 import { useOwnerStats } from "./hooks/useOwnerStats";
@@ -27,71 +33,23 @@ export const useNameTableView = (
   records: NameRecord[] | undefined,
   viewStateKey: string,
 ) => {
-  // 1. 直接使用通用方法
-  const getSavedState = useCallback((): PageViewState => {
-    return getViewState(viewStateKey);
-  }, [viewStateKey]);
+  const { t } = useTranslation();
+  const view = useSyncExternalStore(
+    subscribeUserData,
+    () => getFullUserData().viewStates[viewStateKey],
+  );
+  const sortConfig = view?.sort ?? DEFAULT_SORT;
+  const filterConfig = view?.filter ?? DEFAULT_FILTER;
 
-  const [sortConfig, setSortConfig] = useState<SortConfig>(() => {
-    const saved = getSavedState();
-    return saved.sort || DEFAULT_SORT;
-  });
-
-  const [filterConfig, setFilterConfig] = useState<FilterConfig>(() => {
-    const saved = getSavedState();
-    return restoreFilterConfig(saved.filter);
-  });
-
-  // 监听 key 变化，重置状态
-  const [prevKey, setPrevKey] = useState(viewStateKey);
-  if (prevKey !== viewStateKey) {
-    const saved = getSavedState();
-    setSortConfig(saved.sort || DEFAULT_SORT);
-    setFilterConfig(restoreFilterConfig(saved.filter));
-    setPrevKey(viewStateKey);
-  }
-
-  const isInternalWrite = useRef(false);
-
-  useEffect(() => {
-    if (!viewStateKey) return;
-    const viewState: PageViewState = { sort: sortConfig, filter: filterConfig };
-    isInternalWrite.current = true;
-    try {
-      // 2. 直接保存
-      saveViewState(viewStateKey, viewState);
-    } catch (e) {
-      console.warn("Failed to save view state:", e);
-    } finally {
-      setTimeout(() => {
-        isInternalWrite.current = false;
-      }, 0);
-    }
-  }, [sortConfig, filterConfig, viewStateKey]);
-
-  // 监听外部更新
-  useEffect(() => {
-    const handleExternalUpdate = () => {
-      if (isInternalWrite.current) return;
-      const saved = getSavedState();
-      // 简单的深比较或重置逻辑
-      const isStorageReset = !saved.filter && !saved.sort;
-      if (isStorageReset) {
-        setSortConfig(DEFAULT_SORT);
-        setFilterConfig(DEFAULT_FILTER);
-      }
-    };
-
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key && e.key.includes("ensbook_user_data")) handleExternalUpdate();
-    };
-    window.addEventListener("user-settings-updated", handleExternalUpdate);
-    window.addEventListener("storage", handleStorage);
-    return () => {
-      window.removeEventListener("user-settings-updated", handleExternalUpdate);
-      window.removeEventListener("storage", handleStorage);
-    };
-  }, [getSavedState]);
+  const save = useCallback(
+    (updates: PageViewState) => {
+      void saveViewState(viewStateKey, updates).catch(() =>
+        toast.error(t("storage.save_failed")),
+      );
+    },
+    [viewStateKey, t],
+  );
+  const setFilterConfig = (filter: FilterConfig) => save({ filter });
 
   const isViewStateDirty = useMemo(() => {
     const isSortDirty = (() => {
@@ -117,9 +75,8 @@ export const useNameTableView = (
   }, [sortConfig, filterConfig]);
 
   const resetViewState = useCallback(() => {
-    setSortConfig(DEFAULT_SORT);
-    setFilterConfig(DEFAULT_FILTER);
-  }, []);
+    save({ sort: DEFAULT_SORT, filter: DEFAULT_FILTER });
+  }, [save]);
 
   const baseRecords = useMemo(() => records || [], [records]);
 
@@ -143,7 +100,8 @@ export const useNameTableView = (
         return false;
 
       if (!exclude.includes("action")) {
-        if (actionType === "renew" && !isRenewable(r.status)) return false;
+        if (actionType === "renew" && (r.stale || !isRenewable(r.status)))
+          return false;
         if (actionType === "register" && !isRegistrationEligible(r))
           return false;
       }
@@ -151,7 +109,7 @@ export const useNameTableView = (
       if (
         !exclude.includes("length") &&
         lengthList.length > 0 &&
-        !lengthList.includes(r.label.length)
+        !lengthList.includes(r.length)
       )
         return false;
 
@@ -202,25 +160,21 @@ export const useNameTableView = (
     [baseRecords, sortConfig, filterConfig],
   );
 
-  const handleSort = useCallback((field: SortField) => {
-    setSortConfig((prev) => {
-      const isDescFirst = field === "registered";
-      if (prev.field !== field) {
-        return { field, direction: isDescFirst ? "desc" : "asc" };
-      }
-      if (prev.direction === null) {
-        return { field, direction: isDescFirst ? "desc" : "asc" };
-      }
-      if (isDescFirst) {
-        if (prev.direction === "desc") return { field, direction: "asc" };
-        if (prev.direction === "asc") return { field, direction: null };
-      } else {
-        if (prev.direction === "asc") return { field, direction: "desc" };
-        if (prev.direction === "desc") return { field, direction: null };
-      }
-      return { field, direction: "asc" };
-    });
-  }, []);
+  const handleSort = useCallback(
+    (field: SortField) => {
+      const first = field === "registered" ? "desc" : "asc";
+      const current = sortConfig.field === field ? sortConfig.direction : null;
+      const direction = !current
+        ? first
+        : current === first
+          ? first === "asc"
+            ? "desc"
+            : "asc"
+          : null;
+      save({ sort: { field, direction } });
+    },
+    [sortConfig, save],
+  );
 
   return {
     processedRecords,

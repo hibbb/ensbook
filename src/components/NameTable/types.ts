@@ -1,6 +1,6 @@
 // src/components/NameTable/types.ts
 
-export type DeleteType = "all" | "status" | "length" | "wrapped";
+export type DeleteSelection = string[] | "all";
 
 export type SortField =
   | "label"
@@ -12,11 +12,6 @@ export type SortField =
   | null;
 
 export type SortDirection = "asc" | "desc" | null;
-
-export interface DeleteCriteria {
-  type: DeleteType;
-  value?: string | number | boolean;
-}
 
 export interface SortConfig {
   field: SortField;

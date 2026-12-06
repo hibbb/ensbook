@@ -56,6 +56,7 @@ export const truncateAddress = (
  * @returns 格式化后的字符串 (e.g. "1.23K", "100M")
  */
 export const displayNumber = (n: number) => {
+  if (n > 0 && n < 0.0005) return Number(n.toPrecision(2)).toString();
   if (n < 0.9995) {
     return parseFloat(n.toFixed(3)).toString();
   }

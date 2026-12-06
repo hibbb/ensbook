@@ -23,5 +23,6 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src"]
+  "include": ["src", "tests"],
+  "exclude": ["**/local*.ts", "**/local*.tsx", "**/local*.d.ts"]
 }

@@ -29,9 +29,6 @@ export const ENS_LABELS_QUERY_VERSION = "mainnet-v2-holdings-3";
 export const ENS_RECORDS_QUERY_VERSION = "mainnet-v2-status-3";
 
 export const BATCH_CONFIG = {
-  RPC_LOOKUP_SIZE: 50, // viem multicall 建议值
-  RPC_DELAY_MS: 100, // 防止 429 的延迟
-  OPENSEA_CHUNK_SIZE: 30, // OpenSea API 限制
   GRAPH_CHUNK_SIZE: 1000, // The Graph 分页限制
 };
 

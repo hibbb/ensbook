@@ -2,7 +2,6 @@ import { zeroAddress } from "viem";
 import { publicClient } from "../../utils/client";
 import { MAINNET_CONTRACTS as contracts } from "../../config/contracts";
 import { GRACE_PERIOD_DURATION } from "../../config/constants";
-import { getFullUserData } from "../storage/userStore";
 import type { NameRecord } from "../../types/ensNames";
 import {
   ethRegistrarAbi,
@@ -15,10 +14,7 @@ import { createNameRecord } from "../../utils/nameRecords";
 export async function fetchNameRecordsRPC(
   labels: string[],
 ): Promise<NameRecord[]> {
-  const metadata = getFullUserData().metadata;
-  const records = labels.map((label) =>
-    createNameRecord(label, "rpc", metadata[label]),
-  );
+  const records = labels.map((label) => createNameRecord(label, "rpc"));
   if (!records.length) return records;
   try {
     // Keep lifecycle independent of optional ownership reads, at one block.
@@ -58,14 +54,17 @@ export async function fetchNameRecordsRPC(
       const [state, legacyExpiry] = results
         .slice(2 * i, 2 * i + 2)
         .map((result) => result.result);
-      if (!state || typeof state !== "object" || !("latestOwner" in state))
+      if (!state || typeof state !== "object" || !("latestOwner" in state)) {
+        r.stale = true;
         return;
+      }
       const expiry = timestamp(state.expiry);
       const latestOwner = state.latestOwner.toLowerCase();
       if (state.status !== 0 && state.status !== 1 && state.status !== 2)
         return;
       // ETHRegistrar._checkGrace uses the registry status and raw slot expiry.
-      if (state.status !== 0) r.registrationEligibility = "ineligible";
+      if (state.status !== 0 || r.length < 3)
+        r.registrationEligibility = "ineligible";
       else if (state.expiry === 0n || expiry > 0)
         r.registrationEligibility =
           now >= expiry + V2_GRACE ? "eligible" : "ineligible";
@@ -87,7 +86,8 @@ export async function fetchNameRecordsRPC(
       }
       const reserved = state.status === 1;
       r.v2State = reserved ? "reserved" : "absent";
-      if (typeof legacyExpiry !== "bigint" && !state.expiry) {
+      if (typeof legacyExpiry !== "bigint") {
+        r.stale = true;
         if (!reserved) r.registrationEligibility = "unknown";
         return;
       }
@@ -113,7 +113,7 @@ export async function fetchNameRecordsRPC(
           legacyExpiry === (1n << 64n) - 1n - BigInt(GRACE_PERIOD_DURATION))
       ) {
         // Graveyard cleanup can replace the legacy expiry with uint64.max minus grace.
-        r.status = "Available";
+        if (r.registrationEligibility === "eligible") r.status = "Available";
       } else if (!reserved) r.registrationEligibility = "unknown";
     });
   } catch {

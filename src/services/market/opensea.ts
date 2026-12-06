@@ -85,40 +85,38 @@ async function fetchBestPrice(
       signal: AbortSignal.timeout(8000),
     });
 
-    if (!res.ok) {
-      // 静默处理 404 和 429，保持控制台干净
-      return null;
-    }
+    if (res.status === 404) return null;
+    if (!res.ok) return undefined;
 
     const data = await res.json();
-    const priceObj = data?.price?.current || data?.price;
+    const priceObj =
+      data?.price_per_item ?? data?.price?.current ?? data?.price;
 
-    if (!priceObj || !priceObj.value) return null;
+    if (!priceObj || !priceObj.value) return undefined;
 
-    const currency =
-      priceObj.currency || (side === "listings" ? "ETH" : "WETH");
+    const currency = priceObj.currency;
 
     if (
       typeof currency !== "string" ||
       !ALLOWED_CURRENCIES.includes(currency.toUpperCase())
     ) {
-      return null;
+      return undefined;
     }
 
-    const decimals = priceObj.decimals ?? 18;
+    const decimals = priceObj.decimals;
     if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36)
-      return null;
+      return undefined;
     const value = priceObj.value;
     const amount = parseFloat(formatUnits(BigInt(value), decimals));
 
-    if (!Number.isFinite(amount) || amount <= 0) return null;
+    if (!Number.isFinite(amount) || amount <= 0) return undefined;
     return {
       amount,
       currency: currency.toUpperCase(),
       url: `${OPENSEA_WEB_BASE_URL}/assets/ethereum/${contract}/${tokenId}`,
     };
   } catch {
-    return null;
+    return undefined;
   }
 }
 
@@ -137,9 +135,12 @@ export async function fetchSingleMarketData(
     openSeaRateLimiter.enqueue(() => fetchBestPrice(asset, "offers")),
   ]);
 
-  if (!listing && !offer) return null;
+  if (listing === null && offer === null) return null;
 
-  const result: SimpleMarketData = {};
+  const result: SimpleMarketData = {
+    listingUnavailable: listing === undefined,
+    offerUnavailable: offer === undefined,
+  };
   if (listing) result.listing = listing;
   if (offer) result.offer = offer;
 

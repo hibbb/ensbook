@@ -5,6 +5,8 @@
  * 只关心：最低挂单价、最高出价
  */
 export interface SimpleMarketData {
+  listingUnavailable?: boolean;
+  offerUnavailable?: boolean;
   // 最低挂单 (Best Listing)
   listing?: {
     amount: number; // 例如 0.05

@@ -10,9 +10,10 @@ export const ensAppUrl = (
 export function ensActionUrl(
   record: Pick<
     NameRecord,
-    "label" | "protocol" | "status" | "registrationEligibility"
+    "label" | "protocol" | "status" | "registrationEligibility" | "stale"
   >,
 ): string | null {
+  if (record.stale) return null;
   if (isRenewable(record.status)) {
     if (record.protocol === "v1") return ensAppUrl(record.label, "renew-v1");
     if (record.protocol === "v2") return ensAppUrl(record.label, "renew");
@@ -25,7 +26,7 @@ export function ensActionUrl(
 }
 
 export function currentAsset(record: NameRecord) {
-  if (!isRenewable(record.status)) return null;
+  if (record.stale || !isRenewable(record.status)) return null;
   if (
     record.protocol === "v2" &&
     record.v2State === "registered" &&
@@ -59,9 +60,11 @@ export const isRenewable = (status?: string) =>
   status === "Active" || status === "Grace";
 
 export const isRegistrationEligible = (
-  record: Pick<NameRecord, "status" | "registrationEligibility">,
+  record: Pick<NameRecord, "status" | "registrationEligibility" | "stale">,
 ) =>
-  record.status !== "Unknown" && record.registrationEligibility === "eligible";
+  !record.stale &&
+  record.status !== "Unknown" &&
+  record.registrationEligibility === "eligible";
 
 export const fetchPremiumPrice = (
   releaseTime: number,

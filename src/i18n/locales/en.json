@@ -1,5 +1,6 @@
 {
   "common": {
+    "history_unavailable": "Some registration history is unavailable. Registration dates may be missing, and previously registered names may appear as available.",
     "query_failed": "The query failed. Displayed results may be out of date. Please retry.",
     "cancel": "Cancel",
     "save": "Save",
@@ -246,23 +247,29 @@
     "no_listing": "No Listing",
     "ago": "ago",
     "view_on_opensea": "View on OpenSea",
-    "grace_warning": "Renew required before trade"
+    "grace_warning": "Renew required before trade",
+    "unavailable": "Market data unavailable",
+    "listing_unavailable": "Listing unavailable",
+    "offer_unavailable": "Offer unavailable"
   },
   "transaction": {
     "reminder": {
       "title": "Set Renewal Reminder",
       "expiration_date": "Expiration Date",
-      "remind_before": "Remind me before",
+      "remind_before": "Reminders in the .ics file",
       "opt": {
         "1m": "1 Month",
         "1w": "1 Week",
         "3d": "3 Days",
-        "1d": "1 Day"
+        "1d": "1 Day",
+        "at": "At event time"
       },
       "btn": {
         "download": "Download .ics File",
         "google": "Add to Google Calendar"
-      }
+      },
+      "grace_deadline": "Grace period ends",
+      "google_note": "Set notifications in Google Calendar after opening the event."
     }
   },
   "memo": {
@@ -342,12 +349,15 @@
     }
   },
   "storage": {
-    "quota_exceeded": "Storage quota exceeded"
+    "quota_exceeded": "Storage quota exceeded",
+    "save_failed": "Could not save your changes in this browser."
   },
   "calendar": {
     "summary": "[ENS] {{name}} Renewal Reminder",
     "description": "Your ENS name {{name}} will expire on {{date}}.\\nPlease renew in time to prevent release.\\n\\nManage Link: https://app.ens.domains/{{name}}",
-    "alarm_desc": "{{name}} expires in {{days}} days"
+    "alarm_desc": "{{name}} expires in {{days}} days",
+    "grace_description": "The renewal grace period for {{name}} ends on {{date}}.",
+    "grace_alarm": "Renew {{name}} before its grace period ends."
   },
   "account": {
     "title": "Account Portfolio",

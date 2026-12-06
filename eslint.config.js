@@ -7,7 +7,7 @@ import tseslint from "typescript-eslint";
 
 export default [
   // 1. 忽略列表
-  { ignores: ["dist"] },
+  { ignores: ["dist", "**/local*", "!**/local*/"] },
 
   // 2. 基础配置
   js.configs.recommended,

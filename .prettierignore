@@ -18,3 +18,7 @@ yarn.lock
 *.jpeg
 *.svg
 *.ico
+
+# Private note files; keep directories such as src/i18n/locales visible.
+local*
+!local*/

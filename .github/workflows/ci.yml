@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [dev, main, master]
   pull_request:
-    branches: [main, master]
+    branches: [dev, main, master]
 
 jobs:
   lint-and-commit-check:
@@ -32,12 +32,16 @@ jobs:
 
       # 4. 安装依赖
       - name: Install dependencies
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
 
       # 5. 检查代码格式 (Prettier)
       # 这里使用 --check 模式，只检查不修改，不符合规范则报错
       - name: Check formatting
         run: pnpm exec prettier --check .
+
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
 
       # 6. 检查提交信息规范 (Commitlint)
       # 检查从当前分支到主分支的所有提交信息

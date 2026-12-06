@@ -1,9 +1,10 @@
-import { normalize } from "viem/ens";
 // src/hooks/useEnsData.ts
 
-import { useMemo } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
   useQuery,
+  useQueries,
+  type UseQueryResult,
   useQueryClient,
   type RefetchOptions,
 } from "@tanstack/react-query";
@@ -13,18 +14,24 @@ import {
   fetchNameOwnersRPC,
   type NameOwnership,
 } from "../services/rpc/fetchNameRecords";
-import { fetchLabels } from "../services/graph/fetchLabels";
-import type { ClassifiedInputs } from "../utils/parseInputs";
+import { canonicalLabel } from "../utils/labels";
 import { ENS_COLLECTIONS } from "../config/collections";
 import { lifecycle } from "../utils/lifecycle";
 import {
-  ENS_LABELS_QUERY_VERSION,
+  BATCH_CONFIG,
   ENS_RECORDS_QUERY_VERSION,
   GRACE_PERIOD_DURATION,
 } from "../config/constants";
 import { SUBGRAPH_URL } from "../config/env";
-import { getFullUserData } from "../services/storage/userStore";
-import { createNameRecord } from "../utils/nameRecords";
+import {
+  getFullUserData,
+  subscribeUserData,
+} from "../services/storage/userStore";
+import {
+  createNameRecord,
+  retainFailedSnapshots,
+  collectSnapshot,
+} from "../utils/nameRecords";
 import type { NameRecord } from "../types/ensNames";
 import type { NameHistory } from "../services/graph/fetchNameRecords";
 
@@ -33,8 +40,7 @@ function normalizeLabels(labels: string[]) {
     new Set(
       labels.flatMap((raw) => {
         try {
-          const label = normalize(raw.trim()).replace(/\.eth$/, "");
-          return label && !label.includes(".") ? [label] : [];
+          return [canonicalLabel(raw)];
         } catch {
           return [];
         }
@@ -87,8 +93,7 @@ function useRecords(input: string[], scope: string[]) {
     for (const query of queries) {
       const data = query.state.data as NameRecord[] | undefined;
       data?.forEach((record) => {
-        if (wanted.has(record.label) && record.dataSource === "rpc")
-          records.set(record.label, record);
+        if (wanted.has(record.label)) collectSnapshot(records, record);
       });
     }
     return records;
@@ -96,6 +101,7 @@ function useRecords(input: string[], scope: string[]) {
 
   const cachedHistory = useMemo(() => {
     const history = new Map<string, NameHistory>();
+    const wanted = new Set(labels);
     const queries = queryClient
       .getQueryCache()
       .findAll({ queryKey: ["name-history"] })
@@ -103,18 +109,23 @@ function useRecords(input: string[], scope: string[]) {
     for (const query of queries) {
       const data = query.state.data as Map<string, NameHistory> | undefined;
       data?.forEach((entry, label) => {
-        if (labels.includes(label)) history.set(label, entry);
+        if (wanted.has(label)) history.set(label, entry);
       });
     }
     return history;
   }, [labels, queryClient]);
 
+  const key = [...scope, labels, ENS_RECORDS_QUERY_VERSION];
   const rpc = useQuery({
-    queryKey: [...scope, labels, ENS_RECORDS_QUERY_VERSION],
+    queryKey: key,
     queryFn: async ({ signal }) => {
       const records = await fetchNameRecordsRPC(labels);
       signal.throwIfAborted();
-      return records;
+      return retainFailedSnapshots(
+        records,
+        queryClient.getQueryData<NameRecord[]>(key) ?? [],
+        cachedRecords,
+      );
     },
     enabled: labels.length > 0,
     retry: 1,
@@ -124,7 +135,7 @@ function useRecords(input: string[], scope: string[]) {
       const matches = new Map(
         previousData?.map((record) => [record.label, record]),
       );
-      cachedRecords.forEach((record, label) => matches.set(label, record));
+      cachedRecords.forEach((record) => collectSnapshot(matches, record));
       const records = labels.flatMap((label) => matches.get(label) || []);
       return records.length ? records : undefined;
     },
@@ -135,6 +146,7 @@ function useRecords(input: string[], scope: string[]) {
       rpc.data?.filter(
         (record) =>
           record.protocol === "v1" &&
+          !record.stale &&
           record.blockNumber &&
           (record.status === "Active" || record.status === "Grace"),
       ) || [],
@@ -184,33 +196,49 @@ function useRecords(input: string[], scope: string[]) {
 
   // History only enriches successful RPC facts. A slow or unavailable subgraph
   // must not delay current ownership, expiry, or registration eligibility.
-  const history = useQuery({
-    queryKey: ["name-history", labels, "mainnet-v2-schema-2"],
-    queryFn: ({ signal }) =>
-      fetchNameHistory(
-        labels,
-        AbortSignal.any([signal, AbortSignal.timeout(5000)]),
-      ),
-    enabled:
-      labels.length > 0 &&
-      !!SUBGRAPH_URL &&
-      rpc.isSuccess &&
-      !rpc.isFetching &&
-      !rpc.isPlaceholderData,
-    staleTime: 1000 * 30,
-    refetchInterval: 1000 * 30,
-    retry: false,
-    placeholderData: (previousData) => {
-      const matches = new Map(previousData);
-      cachedHistory.forEach((entry, label) => matches.set(label, entry));
-      return matches.size ? matches : undefined;
+  const historyBatches = useMemo(() => {
+    const batches: string[][] = [];
+    for (let i = 0; i < labels.length; i += BATCH_CONFIG.GRAPH_CHUNK_SIZE) {
+      batches.push(labels.slice(i, i + BATCH_CONFIG.GRAPH_CHUNK_SIZE));
+    }
+    return batches;
+  }, [labels]);
+  const combineHistory = useCallback(
+    (queries: UseQueryResult<Map<string, NameHistory>>[]) => {
+      const data = new Map<string, NameHistory>();
+      queries.forEach((query, index) => {
+        for (const label of historyBatches[index]) {
+          const entry = (query.data ?? cachedHistory).get(label);
+          if (entry) data.set(label, entry);
+        }
+      });
+      return { data, isError: queries.some((query) => query.isError) };
     },
+    [historyBatches, cachedHistory],
+  );
+  const history = useQueries({
+    queries: historyBatches.map((batch) => ({
+      queryKey: ["name-history", batch, "mainnet-v2-schema-2"],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchNameHistory(
+          batch,
+          AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+        ),
+      enabled: !!SUBGRAPH_URL && rpc.isSuccess && !rpc.isPlaceholderData,
+      staleTime: 30_000,
+      refetchInterval: 30_000,
+      retry: false,
+    })),
+    combine: combineHistory,
   });
 
+  const metadata = useSyncExternalStore(
+    subscribeUserData,
+    () => getFullUserData().metadata,
+  );
   const data = useMemo(() => {
     const records = new Map(cachedRecords);
     rpc.data?.forEach((record) => records.set(record.label, record));
-    const metadata = getFullUserData().metadata;
     return labels.map((label) => {
       const base = records.get(label) || createNameRecord(label);
       const owner =
@@ -219,16 +247,25 @@ function useRecords(input: string[], scope: string[]) {
           : undefined;
       const record = enrichHistory(
         owner ? { ...base, ...owner } : base,
-        history.data?.get(label) || cachedHistory.get(label),
+        history.data.get(label),
       );
       // Edits made while a request is in flight remain authoritative locally.
       return {
         ...record,
+        stale: record.stale || rpc.isError,
         level: metadata[label]?.level || 0,
         memo: metadata[label]?.memo || "",
       };
     });
-  }, [labels, rpc.data, history.data, cachedRecords, cachedHistory, ownerMap]);
+  }, [
+    labels,
+    rpc.data,
+    rpc.isError,
+    history.data,
+    cachedRecords,
+    ownerMap,
+    metadata,
+  ]);
 
   const loadingLabels = useMemo(
     () =>
@@ -259,10 +296,20 @@ function useRecords(input: string[], scope: string[]) {
     data,
     loadingLabels,
     ownerLoadingLabels,
-    isError: rpc.isError || ownership.isError,
+    historyUnavailable: history.isError,
+    isError:
+      rpc.isError || ownership.isError || !!rpc.data?.some((r) => r.stale),
     refetch: (options?: RefetchOptions) => {
       return rpc.refetch(options).then((result) => {
-        if (!result.isError && SUBGRAPH_URL) void history.refetch(options);
+        if (!result.isError && SUBGRAPH_URL) {
+          for (const batch of historyBatches) {
+            void queryClient.invalidateQueries({
+              queryKey: ["name-history", batch, "mainnet-v2-schema-2"],
+              exact: true,
+            });
+          }
+        }
+        if (ownership.isError) void ownership.refetch(options);
         return result;
       });
     },
@@ -279,20 +326,4 @@ export function useCollectionRecords(collectionId: string) {
     "collection-records",
     collectionId,
   ]);
-}
-
-// ... (useEnsLabels 保持不变，因为反查必须依赖 Graph)
-export function useEnsLabels(classifiedInputs: ClassifiedInputs) {
-  const hasInputs =
-    classifiedInputs.sameOwners.length > 0 ||
-    classifiedInputs.pureLabels.length > 0 ||
-    classifiedInputs.ethAddresses.length > 0;
-
-  return useQuery({
-    queryKey: ["ens-labels", classifiedInputs, ENS_LABELS_QUERY_VERSION],
-    queryFn: ({ signal }) => fetchLabels(classifiedInputs, signal),
-    enabled: hasInputs,
-    staleTime: 1000 * 30,
-    refetchInterval: 1000 * 30,
-  });
 }

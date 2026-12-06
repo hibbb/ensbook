@@ -27,31 +27,18 @@ export const useTableStats = ({
     const actionCounts = {
       all: recordsForAction.length,
       register: recordsForAction.filter(isRegistrationEligible).length,
-      renew: recordsForAction.filter((r) => isRenewable(r.status)).length,
+      renew: recordsForAction.filter((r) => !r.stale && isRenewable(r.status))
+        .length,
     };
 
     const lengthCounts: Record<number, number> = {};
     const availableLengths = new Set<number>();
-    baseRecords.forEach((r) => availableLengths.add(r.label.length));
+    baseRecords.forEach((r) => availableLengths.add(r.length));
     baseRecords
       .filter((r) => passOthers(r, ["length"]))
       .forEach(
-        (r) =>
-          (lengthCounts[r.label.length] =
-            (lengthCounts[r.label.length] || 0) + 1),
+        (r) => (lengthCounts[r.length] = (lengthCounts[r.length] || 0) + 1),
       );
-
-    const recordsForWrapped = baseRecords.filter((r) =>
-      passOthers(r, ["wrapped"]),
-    );
-    const wrappedCounts = {
-      all: recordsForWrapped.length,
-      wrapped: recordsForWrapped.filter((r) => r.v1WrapperState === "wrapped")
-        .length,
-      unwrapped: recordsForWrapped.filter(
-        (r) => r.v1WrapperState === "unwrapped",
-      ).length,
-    };
 
     const recordsForProtocol = baseRecords.filter((r) =>
       passOthers(r, ["protocol"]),
@@ -86,7 +73,6 @@ export const useTableStats = ({
       nameCounts: {
         lengthCounts,
         availableLengths: Array.from(availableLengths).sort((a, b) => a - b),
-        wrappedCounts,
         protocolCounts,
         memosCount,
         memoTotal,

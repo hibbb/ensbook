@@ -1,67 +1,41 @@
 // src/components/NameTable/headers/ControlHeader.tsx
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faTrash, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { useTranslation } from "react-i18next";
 import { ThWrapper } from "./ThWrapper";
-import type { DeleteCriteria } from "../types";
+import type { NameRecord } from "../../../types/ensNames";
+import { groupDeletionTargets } from "../utils";
+import type { DeleteSelection } from "../types";
 import { Tooltip } from "../../ui/Tooltip";
 
 interface ControlHeaderProps {
   // 模式 A: 批量删除 (Home / Mine)
-  onBatchDelete?: (criteria: DeleteCriteria) => void;
+  onBatchDelete?: (selection: DeleteSelection) => void;
 
   // 模式 B: 添加到首页 (Collection / Account)
   onAddToHome?: boolean; // 这里只需要知道是否存在这个意图，不需要传函数
 
-  // 统计数据 (用于批量删除菜单)
-  uniqueStatuses?: string[];
-  statusCounts?: Record<string, number>;
-  nameCounts?: {
-    lengthCounts: Record<number, number>;
-    availableLengths: number[];
-    wrappedCounts: { all: number; wrapped: number; unwrapped: number };
-  };
+  records: NameRecord[];
 }
 
 export const ControlHeader = ({
   onBatchDelete,
   onAddToHome,
-  uniqueStatuses = [],
-  statusCounts = {},
-  nameCounts = {
-    lengthCounts: {},
-    availableLengths: [],
-    wrappedCounts: { all: 0, wrapped: 0, unwrapped: 0 },
-  },
+  records,
 }: ControlHeaderProps) => {
+  const groups = useMemo(
+    () => (onBatchDelete ? groupDeletionTargets(records) : null),
+    [onBatchDelete, records],
+  );
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ top: 0, left: 0 });
   const { t } = useTranslation();
 
-  // --- 模式 B: 仅显示添加图标 (静态表头) ---
-  if (!onBatchDelete && onAddToHome) {
-    return (
-      <ThWrapper className="justify-center">
-        <div className="w-6 h-6 flex items-center justify-center text-gray-300 select-none">
-          <FontAwesomeIcon icon={faPlus} size="sm" />
-        </div>
-      </ThWrapper>
-    );
-  }
-
-  // --- 如果没有任何操作，返回 null ---
-  if (!onBatchDelete) {
-    return null;
-  }
-
-  // --- 模式 A: 批量删除逻辑 (原 DeleteHeader 逻辑) ---
-
-  // eslint-disable-next-line react-hooks/rules-of-hooks
   useEffect(() => {
     const handleScroll = (event: Event) => {
       if (!isOpen) return;
@@ -98,6 +72,22 @@ export const ControlHeader = ({
     };
   }, [isOpen]);
 
+  // --- 模式 B: 仅显示添加图标 (静态表头) ---
+  if (!onBatchDelete && onAddToHome) {
+    return (
+      <ThWrapper className="justify-center">
+        <div className="w-6 h-6 flex items-center justify-center text-gray-300 select-none">
+          <FontAwesomeIcon icon={faPlus} size="sm" />
+        </div>
+      </ThWrapper>
+    );
+  }
+
+  // --- 如果没有任何操作，返回 null ---
+  if (!onBatchDelete || !groups) {
+    return null;
+  }
+
   const toggleOpen = () => {
     if (!isOpen && containerRef.current) {
       const rect = containerRef.current.getBoundingClientRect();
@@ -109,20 +99,16 @@ export const ControlHeader = ({
     setIsOpen(!isOpen);
   };
 
-  const handleItemClick = (criteria: DeleteCriteria) => {
-    onBatchDelete(criteria);
+  const handleItemClick = (selection: DeleteSelection) => {
+    onBatchDelete(selection);
     setIsOpen(false);
   };
 
-  const activeStatuses = uniqueStatuses.filter(
-    (s) => (statusCounts[s] || 0) > 0,
-  );
-  const activeLengths = nameCounts.availableLengths.filter(
-    (len) => (nameCounts.lengthCounts[len] || 0) > 0,
-  );
-  const hasWrapped = nameCounts.wrappedCounts.wrapped > 0;
-  const hasUnwrapped = nameCounts.wrappedCounts.unwrapped > 0;
-  const activeWrappedCount = (hasWrapped ? 1 : 0) + (hasUnwrapped ? 1 : 0);
+  const activeStatuses = [...groups.status.keys()].sort();
+  const activeLengths = [...groups.length.keys()].sort((a, b) => a - b);
+  const hasWrapped = groups.wrapped.length > 0;
+  const hasUnwrapped = groups.unwrapped.length > 0;
+  const activeWrappedCount = Number(hasWrapped) + Number(hasUnwrapped);
 
   return (
     <ThWrapper className="justify-center">
@@ -159,12 +145,12 @@ export const ControlHeader = ({
                       {t("table.delete.by_status")}
                     </div>
                     {activeStatuses.map((status) => {
-                      const count = statusCounts[status] || 0;
+                      const count = groups.status.get(status)!.length;
                       return (
                         <button
                           key={status}
                           onClick={() =>
-                            handleItemClick({ type: "status", value: status })
+                            handleItemClick(groups.status.get(status)!)
                           }
                           className="w-full text-left px-4 py-2 text-gray-600 hover:bg-gray-200 hover:text-red-500 transition-colors flex items-center justify-between group/item"
                         >
@@ -190,12 +176,12 @@ export const ControlHeader = ({
                       {t("table.delete.by_length")}
                     </div>
                     {activeLengths.map((len) => {
-                      const count = nameCounts.lengthCounts[len] || 0;
+                      const count = groups.length.get(len)!.length;
                       return (
                         <button
                           key={len}
                           onClick={() =>
-                            handleItemClick({ type: "length", value: len })
+                            handleItemClick(groups.length.get(len)!)
                           }
                           className="w-full text-left px-4 py-2 text-gray-600 hover:bg-gray-200 hover:text-red-500 transition-colors flex items-center justify-between group/item"
                         >
@@ -224,15 +210,13 @@ export const ControlHeader = ({
                     </div>
                     {hasWrapped && (
                       <button
-                        onClick={() =>
-                          handleItemClick({ type: "wrapped", value: true })
-                        }
+                        onClick={() => handleItemClick(groups.wrapped)}
                         className="w-full text-left px-4 py-2 text-gray-600 hover:bg-gray-200 hover:text-red-500 transition-colors flex items-center justify-between group/item"
                       >
                         <span>{t("table.filter.wrapped")}</span>
                         <div className="flex items-center gap-2">
                           <span className="text-xs opacity-60 font-sans font-regular">
-                            ({nameCounts.wrappedCounts.wrapped})
+                            ({groups.wrapped.length})
                           </span>
                           <FontAwesomeIcon
                             icon={faTrash}
@@ -243,15 +227,13 @@ export const ControlHeader = ({
                     )}
                     {hasUnwrapped && (
                       <button
-                        onClick={() =>
-                          handleItemClick({ type: "wrapped", value: false })
-                        }
+                        onClick={() => handleItemClick(groups.unwrapped)}
                         className="w-full text-left px-4 py-2 text-gray-600 hover:bg-gray-200 hover:text-red-500 transition-colors flex items-center justify-between group/item"
                       >
                         <span>{t("table.filter.unwrapped")}</span>
                         <div className="flex items-center gap-2">
                           <span className="text-xs opacity-60 font-sans font-regular">
-                            ({nameCounts.wrappedCounts.unwrapped})
+                            ({groups.unwrapped.length})
                           </span>
                           <FontAwesomeIcon
                             icon={faTrash}
@@ -264,7 +246,7 @@ export const ControlHeader = ({
                   </>
                 )}
                 <button
-                  onClick={() => handleItemClick({ type: "all" })}
+                  onClick={() => handleItemClick("all")}
                   className="w-full text-left px-4 py-2 text-red-500 hover:bg-red-50 transition-colors flex items-center justify-between group/clear font-medium"
                 >
                   <span>{t("table.delete.clear_all")}</span>

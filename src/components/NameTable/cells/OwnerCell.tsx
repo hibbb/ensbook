@@ -1,6 +1,6 @@
 // src/components/NameTable/cells/OwnerCell.tsx
 
-import toast from "react-hot-toast";
+import { copyText } from "../../../utils/copyText";
 import { Link } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCopy } from "@fortawesome/free-regular-svg-icons";
@@ -17,11 +17,14 @@ interface OwnerCellProps {
 export const OwnerCell = ({ record, disableLink }: OwnerCellProps) => {
   const { t } = useTranslation();
 
-  const handleCopy = (e: React.MouseEvent, text: string, label: string) => {
+  const handleCopy = async (
+    e: React.MouseEvent,
+    text: string,
+    label: string,
+  ) => {
     e.preventDefault(); // 防止触发 Link 跳转
     e.stopPropagation();
-    navigator.clipboard.writeText(text);
-    toast.success(t("common.copy_success", { label }));
+    await copyText(text, label, t);
   };
 
   const renderTooltipContent = () => {

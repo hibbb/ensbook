@@ -28,7 +28,10 @@ export const processNameRecords = (
     }
 
     if (filterConfig.actionType !== "all") {
-      if (filterConfig.actionType === "renew" && !isRenewable(r.status)) {
+      if (
+        filterConfig.actionType === "renew" &&
+        (r.stale || !isRenewable(r.status))
+      ) {
         return false;
       }
       if (
@@ -47,7 +50,7 @@ export const processNameRecords = (
 
     if (
       filterConfig.lengthList.length > 0 &&
-      !filterConfig.lengthList.includes(r.label.length)
+      !filterConfig.lengthList.includes(r.length)
     ) {
       return false;
     }
@@ -77,7 +80,7 @@ export const processNameRecords = (
       case "label":
         return r.label;
       case "length":
-        return r.label.length;
+        return r.length;
       case "status":
         return r.expiryTime || r.releaseTime || 0;
       case "registered":
@@ -139,4 +142,22 @@ export function restoreFilterConfig(
         ? value.protocolType
         : "all",
   };
+}
+
+export function groupDeletionTargets(records: NameRecord[]) {
+  const status = new Map<string, string[]>();
+  const length = new Map<number, string[]>();
+  const wrapped: string[] = [];
+  const unwrapped: string[] = [];
+  for (const record of records) {
+    if (record.dataSource !== "local" && !record.stale) {
+      if (!status.has(record.status)) status.set(record.status, []);
+      status.get(record.status)!.push(record.label);
+      if (record.v1WrapperState === "wrapped") wrapped.push(record.label);
+      if (record.v1WrapperState === "unwrapped") unwrapped.push(record.label);
+    }
+    if (!length.has(record.length)) length.set(record.length, []);
+    length.get(record.length)!.push(record.label);
+  }
+  return { status, length, wrapped, unwrapped };
 }

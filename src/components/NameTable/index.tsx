@@ -13,7 +13,7 @@ import type {
   SortField,
   SortConfig,
   FilterConfig,
-  DeleteCriteria,
+  DeleteSelection,
 } from "./types";
 
 import { ITEMS_PER_PAGE } from "../../config/constants";
@@ -34,11 +34,10 @@ interface NameTableProps {
   totalRecordsCount?: number;
   statusCounts?: Record<string, number>;
   actionCounts?: { all: number; register: number; renew: number };
-  onBatchDelete?: (criteria: DeleteCriteria) => void;
+  onBatchDelete?: (selection: DeleteSelection) => void;
   nameCounts?: {
     lengthCounts: Record<number, number>;
     availableLengths: number[];
-    wrappedCounts: { all: number; wrapped: number; unwrapped: number };
     protocolCounts: Record<FilterConfig["protocolType"], number>;
     memosCount?: number;
     memoTotal?: number;
@@ -72,14 +71,12 @@ const NameTableComponent = (props: NameTableProps) => {
 
   const safeRecords = useMemo(() => props.records || [], [props.records]);
 
-  const [prevFilterConfig, setPrevFilterConfig] = useState(props.filterConfig);
+  const filterKey = JSON.stringify(props.filterConfig);
+  const [prevFilterConfig, setPrevFilterConfig] = useState(filterKey);
   const [prevRecordsLen, setPrevRecordsLen] = useState(safeRecords.length);
 
-  if (
-    props.filterConfig !== prevFilterConfig ||
-    safeRecords.length !== prevRecordsLen
-  ) {
-    setPrevFilterConfig(props.filterConfig);
+  if (filterKey !== prevFilterConfig || safeRecords.length !== prevRecordsLen) {
+    setPrevFilterConfig(filterKey);
     setPrevRecordsLen(safeRecords.length);
     setCurrentPage(1);
   }
@@ -94,10 +91,6 @@ const NameTableComponent = (props: NameTableProps) => {
   // Once names are known, keep their rows visible during all background work.
   const showSkeleton = props.isLoading && safeRecords.length === 0;
   const skeletonCount = props.skeletonRows || 8;
-
-  const statusSet = new Set<string>();
-  safeRecords.forEach((r) => statusSet.add(r.status));
-  const uniqueStatuses = Array.from(statusSet).sort();
 
   // 1. 明确判断是否显示分页
   // 分页显示的条件是：非 Loading 状态 且 数据量大于一页
@@ -125,7 +118,7 @@ const NameTableComponent = (props: NameTableProps) => {
             hasRecords={safeRecords.length > 0}
             onBatchDelete={props.onBatchDelete}
             onAddToHome={props.onAddToHome}
-            uniqueStatuses={uniqueStatuses}
+            records={safeRecords}
             filteredCount={safeRecords.length}
             totalCount={props.totalRecordsCount ?? safeRecords.length}
             statusCounts={props.statusCounts}

@@ -7,31 +7,25 @@ import {
   faCommentDots,
 } from "@fortawesome/free-regular-svg-icons";
 import { faCheck } from "@fortawesome/free-solid-svg-icons";
-import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 
-import { getDomainMeta, updateDomainMeta } from "../services/storage/userStore";
+import { updateDomainMeta } from "../services/storage/userStore";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/Popover";
 import { Tooltip } from "./ui/Tooltip";
-import type { NameRecord } from "../types/ensNames";
 import { MAX_MEMO_LENGTH } from "../config/constants";
 
 interface MemoEditorProps {
   label: string;
+  memo: string;
 }
 
-export const MemoEditor = ({ label }: MemoEditorProps) => {
+export const MemoEditor = ({ label, memo }: MemoEditorProps) => {
   const { t } = useTranslation();
-  const [memo, setLocalMemo] = useState(() => {
-    const meta = getDomainMeta(label);
-    return meta?.memo || "";
-  });
 
   const [isOpen, setIsOpen] = useState(false);
   const [editValue, setEditValue] = useState("");
 
-  const queryClient = useQueryClient();
   const hasMemo = !!memo;
 
   const handleOpenChange = (open: boolean) => {
@@ -41,39 +35,20 @@ export const MemoEditor = ({ label }: MemoEditorProps) => {
     setIsOpen(open);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     try {
       const newValue = editValue.trim();
 
-      updateDomainMeta(label, { memo: newValue });
+      await updateDomainMeta(label, { memo: newValue });
 
-      queryClient.setQueriesData<NameRecord[]>(
-        { queryKey: ["name-records"] },
-        (old) => updateCache(old, label, newValue),
-      );
-      queryClient.setQueriesData<NameRecord[]>(
-        { queryKey: ["collection-records"] },
-        (old) => updateCache(old, label, newValue),
-      );
-
-      setLocalMemo(newValue);
       setIsOpen(false);
       toast.success(
         newValue ? t("memo.toast.updated") : t("memo.toast.deleted"),
       );
     } catch (e) {
       console.error(e);
-      toast.error(t("storage.quota_exceeded"));
+      toast.error(t("storage.save_failed"));
     }
-  };
-
-  const updateCache = (
-    old: NameRecord[] | undefined,
-    label: string,
-    memo: string,
-  ) => {
-    if (!old) return [];
-    return old.map((r) => (r.label === label ? { ...r, memo } : r));
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {

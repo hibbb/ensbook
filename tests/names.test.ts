@@ -1,0 +1,221 @@
+import { expect, it, vi } from "vitest";
+import { QueryClient } from "@tanstack/react-query";
+import { zeroAddress } from "viem";
+import {
+  groupDeletionTargets,
+  processNameRecords,
+  restoreFilterConfig,
+} from "../src/components/NameTable/utils";
+import {
+  createNameRecord,
+  collectSnapshot,
+  retainFailedSnapshots,
+  accountHoldings,
+} from "../src/utils/nameRecords";
+import { parseAndClassifyInputs } from "../src/utils/parseInputs";
+import { ensActionUrl } from "../src/utils/ens";
+import { fetchNameRecordsRPC } from "../src/services/rpc/fetchNameRecords";
+import { fetchNameHistory } from "../src/services/graph/fetchNameRecords";
+import { generateICS, generateGoogleCalendarUrl } from "../src/utils/calendar";
+import { displayNumber } from "../src/utils/format";
+import { copyText } from "../src/utils/copyText";
+import { fetchSingleMarketData } from "../src/services/market/opensea";
+import type { NameRecord } from "../src/types/ensNames";
+import type { TFunction } from "i18next";
+
+const mock = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  graph: vi.fn(),
+  success: vi.fn(),
+  error: vi.fn(),
+}));
+vi.mock("../src/utils/client", () => ({
+  publicClient: {
+    getBlock: async () => ({ number: 7n, timestamp: 2_000_000_000n }),
+    multicall: mock.rpc,
+  },
+}));
+vi.mock("../src/services/graph/client", () => ({ queryData: mock.graph }));
+vi.mock("../src/config/env", () => ({
+  OPENSEA_API_KEY: "test",
+  OPENSEA_API_BASE_URL: "https://example.invalid",
+  OPENSEA_WEB_BASE_URL: "https://example.invalid",
+}));
+vi.mock("../src/i18n/config", () => ({ default: { t: (key: string) => key } }));
+vi.mock("react-hot-toast", () => ({
+  default: { success: mock.success, error: mock.error },
+}));
+
+const record = (label: string, fields: Partial<NameRecord> = {}) => ({
+  ...createNameRecord(label, "rpc"),
+  status: "Active" as const,
+  protocol: "v1" as const,
+  ...fields,
+});
+
+it("uses the displayed rows for both the deletion count and its exact labels", () => {
+  const v2 = record("first", { protocol: "v2" });
+  const rows = [
+    v2,
+    record("second"),
+    record("third", { protocol: "v2", status: "Grace" }),
+    record("stale", { protocol: "v2", stale: true }),
+    createNameRecord("waiting"),
+  ];
+  const visible = processNameRecords(
+    rows,
+    { field: null, direction: null },
+    restoreFilterConfig({ protocolType: "v2" }),
+  );
+  const groups = groupDeletionTargets(visible);
+  expect(groups.status.get("Active")).toEqual(["first"]);
+  expect(groups.length.get(5)).toEqual(["first", "third", "stale"]);
+});
+
+it("normalizes before counting Unicode code points and checking registration eligibility", async () => {
+  expect(
+    parseAndClassifyInputs("ab\u200b,😀😀,@😀😀,😀😀😀.eth").pureLabels,
+  ).toEqual(["😀😀😀"]);
+  expect(createNameRecord("😀😀😀").length).toBe(3);
+  mock.rpc.mockResolvedValueOnce([
+    {
+      status: "success",
+      result: { status: 0, expiry: 0n, latestOwner: zeroAddress },
+    },
+    { status: "success", result: 0n },
+  ]);
+  const [short] = await fetchNameRecordsRPC(["ab"]);
+  expect(short.registrationEligibility).toBe("ineligible");
+  expect(ensActionUrl(short)).toBeNull();
+});
+
+it("retains only the failed row at its original block and accepts successful updates", async () => {
+  const prior = record("alpha", { blockNumber: "6", expiryTime: 2000010000 });
+  mock.rpc.mockResolvedValueOnce([
+    { status: "failure" },
+    { status: "success", result: 0n },
+    {
+      status: "success",
+      result: { status: 0, expiry: 0n, latestOwner: zeroAddress },
+    },
+    { status: "success", result: 0n },
+  ]);
+  const current = await fetchNameRecordsRPC(["alpha", "bravo"]);
+  const [alpha, bravo] = retainFailedSnapshots(current, [prior], new Map());
+  expect(alpha).toMatchObject({
+    status: "Active",
+    expiryTime: prior.expiryTime,
+    blockNumber: "6",
+    stale: true,
+  });
+  expect(ensActionUrl(alpha)).toBeNull();
+  expect(bravo).toMatchObject({
+    status: "Available",
+    blockNumber: "7",
+    registrationEligibility: "eligible",
+  });
+});
+
+it("reuses the latest confirmed block even when another page refreshed more recently", () => {
+  const snapshots = new Map<string, NameRecord>();
+  const confirmed = record("alpha", { blockNumber: "20" });
+  collectSnapshot(snapshots, confirmed);
+  collectSnapshot(
+    snapshots,
+    record("alpha", { blockNumber: "9", status: "Grace" }),
+  );
+  collectSnapshot(
+    snapshots,
+    record("alpha", { blockNumber: "21", status: "Unknown", stale: true }),
+  );
+  expect(snapshots.get("alpha")).toEqual(confirmed);
+});
+
+it("a failed history refresh leaves the last successful query intact", async () => {
+  const cache = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const query = {
+    queryKey: ["history"],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      fetchNameHistory(["alpha"], signal),
+  };
+  mock.graph.mockResolvedValueOnce({
+    registrations: [
+      { labelName: "alpha", expiryDate: "900", registrationDate: "500" },
+    ],
+    ensv2NameSlots: [],
+  });
+  const previous = await cache.fetchQuery(query);
+  mock.graph.mockRejectedValueOnce(new Error("timeout"));
+  await expect(cache.fetchQuery(query)).rejects.toThrow("timeout");
+  expect(cache.getQueryData(query.queryKey)).toEqual(previous);
+  cache.clear();
+});
+
+it("excludes a confirmed transfer or release and keeps a pending or grace holding", () => {
+  const rows = [
+    record("sold", { owner: "0xother" }),
+    record("mine", { owner: "0xabc" }),
+    record("grace", { status: "Grace" }),
+    createNameRecord("pending"),
+    record("lapsed", { status: "Released" }),
+  ];
+  expect(accountHoldings(rows, "0xAbC").map((r) => r.label)).toEqual([
+    "mine",
+    "grace",
+    "pending",
+  ]);
+});
+
+it("keeps a valid bid visible when the listing is rate limited", async () => {
+  const fetch = vi.fn(async (url: string) =>
+    url.includes("/listings/")
+      ? new Response("", { status: 429 })
+      : Response.json({
+          price: { currency: "WETH", decimals: 18, value: "400000000000000" },
+        }),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const result = await fetchSingleMarketData(
+    record("alpha", { v1WrapperState: "unwrapped" }),
+  );
+  expect(result?.listingUnavailable).toBe(true);
+  expect(result?.offer?.amount).toBe(0.0004);
+  expect(displayNumber(result!.offer!.amount)).toBe("0.0004");
+});
+
+it("distinguishes confirmed empty markets from unavailable ones", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("", { status: 404 })),
+  );
+  expect(
+    await fetchSingleMarketData(
+      record("alpha", { v1WrapperState: "unwrapped" }),
+    ),
+  ).toBeNull();
+});
+
+it("uses the grace deadline for calendar exports and keeps ICS alarm offsets", () => {
+  const deadline = Date.UTC(2030, 0, 1) / 1000;
+  const ics = generateICS("alpha.eth", deadline, [1, 0], true);
+  expect(ics).toContain("DTSTART:20300101T000000Z");
+  expect(ics).toContain("TRIGGER:-P1D");
+  expect(ics).toContain("TRIGGER:PT0S");
+  expect(ics).toContain("calendar.grace_description");
+  expect(generateGoogleCalendarUrl("alpha.eth", deadline, true)).toContain(
+    "20300101T000000Z",
+  );
+});
+
+it("reports clipboard rejection without showing success", async () => {
+  vi.stubGlobal("navigator", {
+    clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
+  });
+  expect(
+    await copyText("0xabc", "Address", ((key: string) => key) as TFunction),
+  ).toBe(false);
+  expect(mock.error).toHaveBeenCalledWith("common.copy_failed");
+  expect(mock.success).not.toHaveBeenCalled();
+});

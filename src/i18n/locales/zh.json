@@ -1,5 +1,6 @@
 {
   "common": {
+    "history_unavailable": "部分注册历史暂时无法获取。注册日期可能暂缺，曾注册的名称可能显示为“可注册”。",
     "query_failed": "查询失败，已显示的结果可能不是最新数据，请重试。",
     "cancel": "取消",
     "save": "保存",
@@ -246,23 +247,29 @@
     "no_listing": "暂无挂单",
     "ago": "前",
     "view_on_opensea": "前往 OpenSea 查看",
-    "grace_warning": "交易前需先续费"
+    "grace_warning": "交易前需先续费",
+    "unavailable": "行情查询失败",
+    "listing_unavailable": "未能获取挂单",
+    "offer_unavailable": "未能获取报价"
   },
   "transaction": {
     "reminder": {
       "title": "设置续费提醒",
       "expiration_date": "过期时间",
-      "remind_before": "提前提醒时间",
+      "remind_before": "ICS 文件中的提醒时间",
       "opt": {
         "1m": "1 个月前",
         "1w": "1 周前",
         "3d": "3 天前",
-        "1d": "1 天前"
+        "1d": "1 天前",
+        "at": "到点提醒"
       },
       "btn": {
         "download": "下载日历文件 (.ics)",
         "google": "添加到 Google 日历"
-      }
+      },
+      "grace_deadline": "宽限期结束时间",
+      "google_note": "打开 Google 日历后，可在事件中设置通知。"
     }
   },
   "memo": {
@@ -342,12 +349,15 @@
     }
   },
   "storage": {
-    "quota_exceeded": "存储空间不足"
+    "quota_exceeded": "存储空间不足",
+    "save_failed": "本次更改未能保存到浏览器。"
   },
   "calendar": {
     "summary": "[ENS] {{name}} 续费提醒",
     "description": "您的 ENS 域名 {{name}} 将于 {{date}} 到期。\\n请及时续费以防止域名被释放。\\n\\n管理链接: https://app.ens.domains/{{name}}",
-    "alarm_desc": "{{name}} 将于 {{days}} 天后到期"
+    "alarm_desc": "{{name}} 将于 {{days}} 天后到期",
+    "grace_description": "{{name}} 的续费宽限期将于 {{date}} 结束。",
+    "grace_alarm": "请在宽限期结束前为 {{name}} 续费。"
   },
   "account": {
     "title": "账户持仓",

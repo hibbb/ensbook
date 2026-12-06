@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCopy } from "@fortawesome/free-regular-svg-icons";
 import { faCheck } from "@fortawesome/free-solid-svg-icons";
 import { useTranslation } from "react-i18next";
-import toast from "react-hot-toast";
+import { copyText } from "../../../utils/copyText";
 
 export function NameCopyTooltip({
   name,
@@ -51,15 +51,9 @@ export function NameCopyTooltip({
   const handleCopy = async () => {
     const currentSession = session.current;
     setCopying(true);
-    try {
-      await navigator.clipboard.writeText(name);
-      if (session.current === currentSession) setCopied(true);
-      toast.success(t("common.copy_success", { label: name }));
-    } catch {
-      toast.error(t("common.copy_failed"));
-    } finally {
-      setCopying(false);
-    }
+    const success = await copyText(name, name, t);
+    if (session.current === currentSession) setCopied(success);
+    setCopying(false);
   };
 
   return (

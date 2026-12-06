@@ -13,7 +13,6 @@ import { useTranslation } from "react-i18next";
 
 import {
   getMyCollectionSource,
-  saveMyCollectionSource,
   getUserSettings,
   updateSettings,
 } from "../../services/storage/userStore";
@@ -31,10 +30,15 @@ export const MyCollectionSettings = () => {
     setIsHomepage(settings.mineAsHomepage || false);
   }, []);
 
-  const handleToggleHomepage = () => {
+  const handleToggleHomepage = async () => {
     const newValue = !isHomepage;
+    try {
+      await updateSettings({ mineAsHomepage: newValue });
+    } catch {
+      toast.error(t("storage.save_failed"));
+      return;
+    }
     setIsHomepage(newValue);
-    updateSettings({ mineAsHomepage: newValue });
     toast.success(
       newValue
         ? t("settings.my_collection.toast.home_set")
@@ -44,10 +48,14 @@ export const MyCollectionSettings = () => {
 
   // 2. 新增清空函数
   // 逻辑完全复用 handleSave 中处理空输入的部分
-  const handleClear = () => {
+  const handleClear = async () => {
     if (window.confirm(t("settings.my_collection.confirm.clear"))) {
-      saveMyCollectionSource("");
-      // 注意：视图状态的清理已在 userStore.saveMyCollectionSource 中自动处理
+      try {
+        await updateSettings({ myCollectionSource: "" });
+      } catch {
+        toast.error(t("storage.save_failed"));
+        return;
+      }
       setInput("");
       toast.success(t("settings.my_collection.toast.cleared"));
     }
@@ -60,7 +68,7 @@ export const MyCollectionSettings = () => {
     if (!trimmed) {
       if (currentStored) {
         // 复用同样的逻辑
-        handleClear();
+        await handleClear();
       } else {
         toast(t("settings.my_collection.toast.already_empty"), { icon: "👻" });
       }
@@ -87,7 +95,12 @@ export const MyCollectionSettings = () => {
       const labels = await fetchLabels(classified);
 
       if (labels.length > 0) {
-        saveMyCollectionSource(trimmed);
+        try {
+          await updateSettings({ myCollectionSource: trimmed });
+        } catch {
+          toast.error(t("storage.save_failed"), { id: toastId });
+          return;
+        }
         toast.success(
           t("settings.my_collection.toast.save_success", {
             count: labels.length,

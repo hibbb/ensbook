@@ -1,6 +1,6 @@
 // src/pages/Account.tsx
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -14,8 +14,9 @@ import { faCopy, faEye, faEyeSlash } from "@fortawesome/free-regular-svg-icons";
 import { useTranslation } from "react-i18next";
 import { isAddress, type Address } from "viem";
 import { normalize } from "viem/ens";
-import toast from "react-hot-toast";
+import { copyText } from "../utils/copyText";
 
+import { accountHoldings } from "../utils/nameRecords";
 import { truncateAddress } from "../utils/format";
 
 // Components
@@ -41,20 +42,24 @@ const useResolveInput = (input: string | undefined) => {
         nameToResolve = `${input}.eth`;
       }
 
+      let normalizedName: string;
       try {
-        const normalizedName = normalize(nameToResolve);
+        normalizedName = normalize(nameToResolve);
+      } catch {
+        return null;
+      }
+      try {
         const address = await publicClient.getEnsAddress({
           name: normalizedName,
         });
         return address;
       } catch {
-        console.error("Name resolution failed:");
-        return null;
+        throw new Error("ENS account resolution failed");
       }
     },
     enabled: !!input,
     staleTime: 1000 * 60 * 60,
-    retry: false,
+    retry: 1,
   });
 };
 
@@ -106,9 +111,15 @@ export const Account = () => {
     isLoading: isQueryingRecords,
     loadingLabels,
     ownerLoadingLabels,
+    historyUnavailable,
     isError: isRecordsError,
     refetch,
   } = useNameRecords(labelsToQuery);
+
+  const portfolio = useMemo(
+    () => accountHoldings(records, resolvedAddress),
+    [records, resolvedAddress],
+  );
 
   const isLoading = isResolving || isFetchingLabels || isQueryingRecords;
   const isError =
@@ -116,9 +127,8 @@ export const Account = () => {
     isFetchError ||
     (resolvedAddress === null && !isResolving);
 
-  const handleCopy = (text: string, label: string) => {
-    navigator.clipboard.writeText(text);
-    toast.success(t("common.copy_success", { label }));
+  const handleCopy = async (text: string, label: string) => {
+    await copyText(text, label, t);
   };
 
   const primaryNames = useOwnerPrimaryNames(
@@ -244,7 +254,7 @@ export const Account = () => {
                   {t("account.total_label")}:
                 </span>
                 <span className="font-sans font-medium text-text-main">
-                  {labels?.length || 0}
+                  {isFetchingLabels && !labels ? "—" : portfolio.length}
                 </span>
               </div>
             </>
@@ -253,13 +263,14 @@ export const Account = () => {
       </header>
 
       <NameListView
+        historyUnavailable={historyUnavailable}
         queryFailed={isError || isRecordsError}
         onRetry={() => {
           void refetchResolve();
           void refetchLabels();
           void refetch();
         }}
-        records={records}
+        records={portfolio}
         isLoading={isLoading}
         loadingLabels={loadingLabels}
         ownerLoadingLabels={ownerLoadingLabels}

@@ -1,6 +1,6 @@
 // src/utils/parseInputs.ts
 
-import { normalize } from "viem/ens";
+import { canonicalLabel, labelLength } from "./labels";
 import toast from "react-hot-toast";
 import { INPUT_LIMITS } from "../config/constants";
 import i18n from "../i18n/config"; // 🚀
@@ -21,12 +21,11 @@ const validateAndNormalize = (
   rawInput: string,
   hasSuffix: boolean,
 ): string | null => {
-  const effectiveLength = hasSuffix ? rawInput.length - 4 : rawInput.length;
-  if (effectiveLength < 3) return null;
-
-  let normalizedName: string;
   try {
-    normalizedName = normalize(rawInput);
+    const label = canonicalLabel(rawInput);
+    if (labelLength(label) < 3 || (!hasSuffix && rawInput.includes(".")))
+      return null;
+    return hasSuffix ? label + ".eth" : label;
   } catch (error) {
     console.error("规范化失败:", error);
     const safeIdSnippet = Array.from(rawInput).slice(0, 10).join("");
@@ -39,20 +38,6 @@ const validateAndNormalize = (
     });
     return null;
   }
-
-  if (hasSuffix) {
-    const firstDotIndex = normalizedName.indexOf(".");
-    const lastDotIndex = normalizedName.lastIndexOf(".");
-    if (firstDotIndex === -1 || firstDotIndex !== lastDotIndex) {
-      return null;
-    }
-  } else {
-    if (normalizedName.includes(".")) {
-      return null;
-    }
-  }
-
-  return normalizedName;
 };
 
 // ... parseAndClassifyInputs 主函数保持不变 ...

@@ -9,7 +9,7 @@ import { OwnerHeader } from "./headers/OwnerHeader";
 import { ActionHeader } from "./headers/ActionHeader";
 import { ControlHeader } from "./headers/ControlHeader";
 
-import type { DeleteCriteria } from "./types";
+import type { DeleteSelection } from "./types";
 import { useTranslation } from "react-i18next";
 import type { NameRecord } from "../../types/ensNames";
 
@@ -18,10 +18,10 @@ interface TableHeaderProps {
   onSort: (field: SortField) => void;
   filterConfig: FilterConfig;
   onFilterChange: (config: FilterConfig) => void;
-  onBatchDelete?: (criteria: DeleteCriteria) => void;
+  onBatchDelete?: (selection: DeleteSelection) => void;
   onAddToHome?: (record: NameRecord) => void;
   hasRecords?: boolean;
-  uniqueStatuses?: string[];
+  records: NameRecord[];
   totalCount?: number;
   filteredCount?: number;
   statusCounts?: Record<string, number>;
@@ -29,7 +29,6 @@ interface TableHeaderProps {
   nameCounts?: {
     lengthCounts: Record<number, number>;
     availableLengths: number[];
-    wrappedCounts: { all: number; wrapped: number; unwrapped: number };
     protocolCounts: Record<FilterConfig["protocolType"], number>;
     memosCount?: number;
     memoTotal?: number;
@@ -51,14 +50,13 @@ export const TableHeader = ({
   onFilterChange,
   onBatchDelete,
   onAddToHome,
-  uniqueStatuses,
+  records,
   totalCount = 0,
   statusCounts = {},
   actionCounts = { all: 0, register: 0, renew: 0 },
   nameCounts = {
     lengthCounts: {},
     availableLengths: [],
-    wrappedCounts: { all: 0, wrapped: 0, unwrapped: 0 },
     protocolCounts: { all: 0, v1: 0, v2: 0, unknown: 0 },
     memosCount: 0,
     memoTotal: 0,
@@ -139,9 +137,7 @@ export const TableHeader = ({
           <ControlHeader
             onBatchDelete={onBatchDelete}
             onAddToHome={!!onAddToHome} // 转换为布尔值，仅用于判断模式
-            uniqueStatuses={uniqueStatuses}
-            statusCounts={statusCounts}
-            nameCounts={nameCounts}
+            records={records}
           />
         </th>
       </tr>

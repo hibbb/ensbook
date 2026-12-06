@@ -78,6 +78,9 @@ export const StatusCell = ({ record, now }: StatusCellProps) => {
 
     return (
       <div className="flex flex-col px-1 py-1 gap-1 min-w-[220px]">
+        {record.stale && (
+          <div className="text-amber-300">{t("common.query_failed")}</div>
+        )}
         {sortedPoints.map((point) => (
           <div
             key={point.label}

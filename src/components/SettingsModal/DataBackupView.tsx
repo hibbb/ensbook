@@ -12,7 +12,7 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 
 import {
-  getFullUserData,
+  getBackupData,
   importUserData,
   resetUserCustomData,
 } from "../../services/storage/userStore";
@@ -31,15 +31,9 @@ export const DataBackupView = ({ onClose }: DataBackupViewProps) => {
 
   const handleExport = () => {
     try {
-      const userData = getFullUserData();
+      const userData = getBackupData();
 
-      const homeCount = userData.homeList.length;
       const metadataCount = Object.keys(userData.metadata).length;
-
-      if (homeCount === 0 && metadataCount === 0) {
-        toast.error(t("settings.backup.toast.empty_export"));
-        return;
-      }
 
       const backupData: EnsBookBackup = {
         ...userData,
@@ -73,7 +67,7 @@ export const DataBackupView = ({ onClose }: DataBackupViewProps) => {
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       try {
         const json = JSON.parse(event.target?.result as string);
 
@@ -105,7 +99,7 @@ export const DataBackupView = ({ onClose }: DataBackupViewProps) => {
           }
         }
 
-        importUserData(backup, mode ? "merge" : "overwrite");
+        await importUserData(backup, mode ? "merge" : "overwrite");
 
         toast.success(t("settings.backup.toast.import_success"));
         setTimeout(() => window.location.reload(), 1000);
@@ -115,15 +109,16 @@ export const DataBackupView = ({ onClose }: DataBackupViewProps) => {
         toast.error(t("settings.backup.toast.parse_fail"));
       }
     };
+    reader.onerror = () => toast.error(t("settings.backup.toast.parse_fail"));
     reader.readAsText(file);
     e.target.value = "";
   };
 
-  const handleResetConfirm = () => {
+  const handleResetConfirm = async () => {
     if (confirmInput !== "DELETE") return;
 
     try {
-      resetUserCustomData();
+      await resetUserCustomData();
       toast.success(t("settings.backup.toast.reset_success"));
       // 强制刷新以重置所有状态
       setTimeout(() => window.location.reload(), 1000);
