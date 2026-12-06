@@ -7,17 +7,22 @@ import type { NameRecord } from "../types/ensNames";
 
 export const useMarketData = (record: NameRecord, isVisible: boolean) => {
   const asset = currentAsset(record);
+  const enabled = isVisible && record.protocol === "v1" && !!asset;
+
   return useQuery({
     queryKey: ["market-data", record.label, asset?.contract, asset?.tokenId],
-    queryFn: () => fetchSingleMarketData(record),
-    // 只有当行可见，且域名不可注册（已注册状态）时，才发起请求
-    enabled: isVisible && record.protocol === "v1" && !!asset,
+    queryFn: ({ signal }) => fetchSingleMarketData(record, signal),
+    enabled,
+    // Unsubscribe offscreen rows so unused requests abort through the query signal.
+    subscribed: enabled,
     staleTime: (query) =>
       query.state.data?.listingUnavailable || query.state.data?.offerUnavailable
         ? 0
         : 300_000,
     refetchInterval: (query) =>
-      query.state.data?.listingUnavailable || query.state.data?.offerUnavailable
+      enabled &&
+      (query.state.data?.listingUnavailable ||
+        query.state.data?.offerUnavailable)
         ? 60_000
         : false,
     refetchOnWindowFocus: false,

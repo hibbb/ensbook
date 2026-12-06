@@ -25,22 +25,33 @@ const getHeaders = () => {
 // ==========================================
 // 1. 全局限流器 (Rate Limiter)
 // ==========================================
-class RateLimiter {
+export class RateLimiter {
   private queue: (() => void)[] = [];
   private isProcessing = false;
-  // OpenSea 免费 API 限制为 4次/秒
+  // Conservative client-side request budget.
   private readonly MAX_RPS = 4;
   private currentRequests = 0;
 
-  async enqueue<T>(fn: () => Promise<T>): Promise<T> {
+  async enqueue<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+    signal?.throwIfAborted();
     return new Promise((resolve, reject) => {
-      this.queue.push(async () => {
-        try {
-          resolve(await fn());
-        } catch (e) {
-          reject(e);
+      const onAbort = () => {
+        const index = this.queue.indexOf(task);
+        if (index >= 0) {
+          this.queue.splice(index, 1);
+          reject(signal?.reason);
         }
-      });
+      };
+      const task = () => {
+        signal?.removeEventListener("abort", onAbort);
+        if (signal?.aborted) {
+          reject(signal.reason);
+          return;
+        }
+        Promise.resolve().then(fn).then(resolve, reject);
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+      this.queue.push(task);
       this.processQueue();
     });
   }
@@ -75,14 +86,18 @@ export const openSeaRateLimiter = new RateLimiter();
 async function fetchBestPrice(
   asset: NonNullable<ReturnType<typeof currentAsset>>,
   side: "listings" | "offers",
+  signal?: AbortSignal,
 ) {
   const { tokenId, contract } = asset;
   const url = `${OPENSEA_API_BASE_URL}/${side}/collection/ens/nfts/${tokenId}/best?contract_address=${encodeURIComponent(contract)}`;
 
   try {
+    signal?.throwIfAborted();
     const res = await fetch(url, {
       headers: getHeaders(),
-      signal: AbortSignal.timeout(8000),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(8000)])
+        : AbortSignal.timeout(8000),
     });
 
     if (res.status === 404) return null;
@@ -116,6 +131,7 @@ async function fetchBestPrice(
       url: `${OPENSEA_WEB_BASE_URL}/assets/ethereum/${contract}/${tokenId}`,
     };
   } catch {
+    signal?.throwIfAborted();
     return undefined;
   }
 }
@@ -125,15 +141,24 @@ async function fetchBestPrice(
 // ==========================================
 export async function fetchSingleMarketData(
   record: NameRecord,
+  signal?: AbortSignal,
 ): Promise<SimpleMarketData | null> {
+  signal?.throwIfAborted();
   const asset = currentAsset(record);
   if (!OPENSEA_API_KEY || record.protocol !== "v1" || !asset) return null;
 
   // 使用全局限流器包裹请求
   const [listing, offer] = await Promise.all([
-    openSeaRateLimiter.enqueue(() => fetchBestPrice(asset, "listings")),
-    openSeaRateLimiter.enqueue(() => fetchBestPrice(asset, "offers")),
+    openSeaRateLimiter.enqueue(
+      () => fetchBestPrice(asset, "listings", signal),
+      signal,
+    ),
+    openSeaRateLimiter.enqueue(
+      () => fetchBestPrice(asset, "offers", signal),
+      signal,
+    ),
   ]);
+  signal?.throwIfAborted();
 
   if (listing === null && offer === null) return null;
 

@@ -62,11 +62,7 @@ export const TableRow = ({
   useEffect(() => {
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsVisible(true);
-          // 一旦进入过可视区域，就断开观察，保持数据加载状态
-          if (rowRef.current) observer.unobserve(rowRef.current);
-        }
+        setIsVisible(entry.isIntersecting);
       },
       { rootMargin: "200px" }, // 提前 200px 触发加载，体验更平滑
     );
