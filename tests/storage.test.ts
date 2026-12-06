@@ -139,3 +139,67 @@ it("preserves invalid historical names while reading and appending valid names",
   await expect(firstTab.bulkAddToHome(["new\u200dname"])).rejects.toThrow();
   expect(values.get(key)).toBe(before);
 });
+
+it("cleans only empty non-home metadata on a successful write and preserves unknown fields", async () => {
+  const empty = { memo: "", level: 0, createdAt: 1, updatedAt: 2 };
+  const note = { ...empty, memo: "my note" };
+  const level = { ...empty, level: 2 };
+  const unknown = { ...empty, legacyNote: "preserve this data" };
+  const metadata = {
+    homepage: empty,
+    unused: empty,
+    "bad\u200dname": empty,
+    note,
+    level,
+    whitespace: { ...empty, memo: " " },
+    invisible: { ...empty, memo: "\u200d" },
+    "saved\u200dnote": note,
+    unknown,
+  };
+  const original = JSON.stringify({
+    ...firstTab.getFullUserData(),
+    homeList: ["homepage"],
+    metadata,
+  });
+  values.set(key, original);
+  expect(firstTab.getBackupData().metadata.unused).toEqual(empty);
+  expect(firstTab.getBackupData().metadata.unknown).toEqual(unknown);
+  expect(values.get(key)).toBe(original);
+
+  vi.spyOn(localStorage, "setItem").mockImplementationOnce(() => {
+    throw new Error("Quota exceeded");
+  });
+  await expect(firstTab.updateSettings({ locale: "zh" })).rejects.toThrow();
+  expect(values.get(key)).toBe(original);
+  expect(firstTab.getFullUserData().metadata.unused).toEqual(empty);
+
+  await firstTab.updateSettings({ locale: "zh" });
+  expect(firstTab.getBackupData().metadata).toEqual({
+    homepage: empty,
+    note,
+    level,
+    whitespace: metadata.whitespace,
+    invisible: metadata.invisible,
+    "saved\u200dnote": note,
+    unknown,
+  });
+  const persisted = JSON.parse(values.get(key)!);
+  expect(persisted.metadata.unknown).toEqual(unknown);
+  await firstTab.bulkRemoveFromHome(["homepage"]);
+  expect(firstTab.getBackupData().metadata.homepage).toBeUndefined();
+});
+
+it("cleans imported metadata after merging the final home list", async () => {
+  await firstTab.bulkAddToHome(["homepage"]);
+  const empty = { memo: "", level: 0, createdAt: 1, updatedAt: 1 };
+  const backup: EnsBookBackup = {
+    ...firstTab.getBackupData(),
+    source: "ENSBook",
+    homeList: [],
+    metadata: { homepage: empty, unused: empty },
+  };
+  await firstTab.importUserData(backup, "merge");
+  expect(firstTab.getBackupData().metadata).toEqual({ homepage: empty });
+  await firstTab.importUserData(backup, "overwrite");
+  expect(firstTab.getBackupData().metadata).toEqual({});
+});

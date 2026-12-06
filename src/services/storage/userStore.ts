@@ -86,12 +86,13 @@ function decode(value: unknown): EnsBookUserData {
   const metadata: Record<string, UserDomainMeta> = Object.create(null);
   for (const [key, item] of Object.entries(object(raw.metadata))) {
     const label = tryCanonicalLabel(key) ?? key;
+    const storedMeta = object(item);
     const {
       memo = "",
       level = 0,
       createdAt = 0,
       updatedAt = createdAt,
-    } = object(item);
+    } = storedMeta;
     if (
       typeof memo !== "string" ||
       typeof level !== "number" ||
@@ -107,7 +108,8 @@ function decode(value: unknown): EnsBookUserData {
     }
     if (Object.hasOwn(metadata, label))
       throw new Error("Conflicting metadata for normalized name");
-    metadata[label] = { memo, level, createdAt, updatedAt };
+    // Preserve fields from other versions so cleanup cannot erase unknown content.
+    metadata[label] = { ...storedMeta, memo, level, createdAt, updatedAt };
   }
 
   const views = object(raw.viewStates ?? {});
@@ -206,6 +208,7 @@ function change<T>(edit: (draft: EnsBookUserData) => T, replace = false) {
     // ENS labels can coincide with inherited JavaScript property names.
     draft.metadata = Object.assign(Object.create(null), draft.metadata);
     const result = edit(draft);
+    cleanEmptyMetadata(draft);
     draft.timestamp = Date.now();
     const raw = JSON.stringify(draft);
     localStorage.setItem(STORAGE_KEY, raw);
@@ -221,10 +224,20 @@ function emptyMeta(): UserDomainMeta {
   return { memo: "", level: 0, createdAt: now, updatedAt: now };
 }
 
-function cleanMeta(data: EnsBookUserData, label: string) {
-  const meta = data.metadata[label];
-  if (meta && !meta.memo && !meta.level && !data.homeList.includes(label))
-    delete data.metadata[label];
+function cleanEmptyMetadata(data: EnsBookUserData) {
+  const home = new Set(data.homeList);
+  const knownFields = ["memo", "level", "createdAt", "updatedAt"];
+  for (const [label, meta] of Object.entries(data.metadata)) {
+    // Dates only serve home ordering once both user annotations are empty.
+    if (
+      !home.has(label) &&
+      meta.memo === "" &&
+      meta.level === 0 &&
+      Object.keys(meta).every((field) => knownFields.includes(field))
+    ) {
+      delete data.metadata[label];
+    }
+  }
 }
 
 export const updateDomainMeta = (
@@ -238,7 +251,6 @@ export const updateDomainMeta = (
     if (updates.level !== undefined) meta.level = updates.level;
     meta.updatedAt = Date.now();
     data.metadata[label] = meta;
-    cleanMeta(data, label);
   });
 
 export const bulkAddToHome = (labels: string[]) =>
@@ -263,7 +275,6 @@ export const bulkRemoveFromHome = (labels: string[] | "all") =>
     const removed = new Set(labels === "all" ? data.homeList : labels);
     data.homeList = data.homeList.filter((label) => !removed.has(label));
     if (labels === "all") delete data.viewStates.home;
-    for (const label of removed) cleanMeta(data, label);
   });
 
 export const saveViewState = (key: string, updates: PageViewState) =>

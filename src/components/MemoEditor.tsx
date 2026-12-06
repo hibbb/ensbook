@@ -27,6 +27,7 @@ export const MemoEditor = ({ label, memo }: MemoEditorProps) => {
   const [editValue, setEditValue] = useState("");
 
   const hasMemo = !!memo;
+  const canSave = editValue.trim() !== memo.trim();
 
   const handleOpenChange = (open: boolean) => {
     if (open) {
@@ -36,6 +37,7 @@ export const MemoEditor = ({ label, memo }: MemoEditorProps) => {
   };
 
   const handleSave = async () => {
+    if (!canSave) return;
     try {
       const newValue = editValue.trim();
 
@@ -109,7 +111,8 @@ export const MemoEditor = ({ label, memo }: MemoEditorProps) => {
         <div className="flex gap-2 mt-3">
           <button
             onClick={handleSave}
-            className="flex-1 bg-link text-white text-xs font-semibold py-1.5 rounded-lg hover:bg-link-hover active:scale-95 transition-all flex items-center justify-center gap-1"
+            disabled={!canSave}
+            className="flex-1 bg-link text-white text-xs font-semibold py-1.5 rounded-lg hover:bg-link-hover active:scale-95 transition-all flex items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <FontAwesomeIcon icon={faCheck} /> {t("common.save")}
           </button>
