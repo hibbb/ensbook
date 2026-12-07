@@ -167,6 +167,24 @@ async function fetchBestPrice(
     openSeaRateLimiter.resetBackoff();
 
     const data = await res.json();
+    if (
+      data.asset &&
+      (typeof data.asset.contract !== "string" ||
+        data.asset.contract.toLowerCase() !== contract.toLowerCase() ||
+        data.asset.identifier !== tokenId)
+    ) {
+      throw new MarketRequestError(
+        "OpenSea asset does not match the current token",
+      );
+    }
+    if (
+      data.criteria?.contract?.address &&
+      data.criteria.contract.address.toLowerCase() !== contract.toLowerCase()
+    ) {
+      throw new MarketRequestError(
+        "OpenSea criteria contract does not match the current token",
+      );
+    }
     const priceObj =
       data?.price_per_item ?? data?.price?.current ?? data?.price;
 
@@ -212,7 +230,7 @@ export async function fetchMarketPrice(
 ): Promise<MarketQuote | null> {
   signal?.throwIfAborted();
   const asset = currentAsset(record);
-  if (!OPENSEA_API_KEY || record.protocol !== "v1" || !asset) return null;
+  if (!OPENSEA_API_KEY || !asset) return null;
   const price = await openSeaRateLimiter.enqueue(
     () => fetchBestPrice(asset, side, signal),
     signal,

@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { RateLimiter } from "../src/services/market/opensea";
 import { createNameRecord } from "../src/utils/nameRecords";
+import { MAINNET_CONTRACTS } from "../src/config/contracts";
 
 vi.mock("../src/config/env", () => ({
   OPENSEA_API_KEY: "test",
@@ -14,6 +15,77 @@ vi.mock("../src/config/env", () => ({
 }));
 
 afterEach(() => vi.useRealTimers());
+
+it.each([
+  { contract: MAINNET_CONTRACTS.ETH_REGISTRAR, identifier: "123" },
+  { contract: MAINNET_CONTRACTS.ENS_V2_ETH_REGISTRY, identifier: "122" },
+])(
+  "rejects a quote for another asset $contract / $identifier",
+  async (asset) => {
+    vi.resetModules();
+    const { fetchMarketPrice } = await import("../src/services/market/opensea");
+    const name = {
+      ...createNameRecord("alpha", "rpc"),
+      protocol: "v2" as const,
+      v2State: "registered" as const,
+      status: "Active" as const,
+      tokenId: "123",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          asset,
+          price: {
+            currency: "ETH",
+            decimals: 18,
+            value: "1000000000000000000",
+          },
+        }),
+      ),
+    );
+    await expect(fetchMarketPrice(name, "offers")).rejects.toThrow(
+      "does not match the current token",
+    );
+  },
+);
+
+it("does not reuse a V2 quote after token regeneration", async () => {
+  vi.resetModules();
+  const { marketQueryOptions } = await import("../src/hooks/useMarketData");
+  const name = {
+    ...createNameRecord("alpha", "rpc"),
+    protocol: "v2" as const,
+    v2State: "registered" as const,
+    status: "Active" as const,
+    tokenId: "123",
+  };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        asset: {
+          contract: MAINNET_CONTRACTS.ENS_V2_ETH_REGISTRY,
+          identifier: "123",
+        },
+        price: { currency: "ETH", decimals: 18, value: "1000000000000000000" },
+      }),
+    )
+    .mockResolvedValueOnce(new Response("", { status: 404 }));
+  vi.stubGlobal("fetch", fetch);
+  const cache = new QueryClient();
+  const old = marketQueryOptions(name, "offers", true);
+  expect((await cache.fetchQuery(old))?.amount).toBe(1);
+  const current = marketQueryOptions(
+    { ...name, tokenId: "124" },
+    "offers",
+    true,
+  );
+  expect(await cache.fetchQuery(current)).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(cache.getQueryData(old.queryKey)).toMatchObject({ amount: 1 });
+  cache.clear();
+});
 
 it("removes cancelled work from the queue and continues other requests", async () => {
   vi.useFakeTimers();

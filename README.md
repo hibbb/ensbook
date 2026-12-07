@@ -135,7 +135,7 @@ Configure these values in a Vite environment file such as `.env.local`:
 | ----------------------- | ----------------------------------------------------------------------------------- |
 | `VITE_ALCHEMY_API_KEY`  | Ethereum mainnet RPC for current name state, resolution and price reads.            |
 | `VITE_SUBGRAPH_API_KEY` | ENS subgraph history and address/owner discovery. Optional for direct name queries. |
-| `VITE_OPENSEA_API_KEY`  | Optional V1 market quotes.                                                          |
+| `VITE_OPENSEA_API_KEY`  | Optional V1/V2 market quotes.                                                       |
 
 Frontend keys are visible to the browser. Apply provider restrictions for the deployment origin.
 The ENS subgraph deployment is configured in `src/config/env.ts`.

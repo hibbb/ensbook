@@ -133,7 +133,7 @@ pnpm dev
 | ----------------------- | -------------------------------------------------------- |
 | `VITE_ALCHEMY_API_KEY`  | 以太坊主网 RPC，用于当前名称状态、解析和价格读取。       |
 | `VITE_SUBGRAPH_API_KEY` | ENS 子图历史和地址／同所有者反查。仅直接查询名称时可选。 |
-| `VITE_OPENSEA_API_KEY`  | 可选，用于 V1 市场报价。                                 |
+| `VITE_OPENSEA_API_KEY`  | 可选，用于 V1/V2 市场报价。                              |
 
 前端 key 对浏览器可见，请在服务商处设置部署来源限制。
 ENS 子图部署在 `src/config/env.ts` 中配置。

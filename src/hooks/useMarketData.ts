@@ -40,11 +40,7 @@ export function marketQueryOptions(
 }
 
 export const useMarketData = (record: NameRecord, isVisible: boolean) => {
-  const enabled =
-    isVisible &&
-    record.protocol === "v1" &&
-    !!currentAsset(record) &&
-    !!OPENSEA_API_KEY;
+  const enabled = isVisible && !!currentAsset(record) && !!OPENSEA_API_KEY;
   const [listing, offer] = useQueries({
     queries: [
       marketQueryOptions(record, "listings", enabled),

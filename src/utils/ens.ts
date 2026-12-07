@@ -29,8 +29,10 @@ export function currentAsset(record: NameRecord) {
   if (record.stale || !isRenewable(record.status)) return null;
   if (
     record.protocol === "v2" &&
-    record.v2State === "registered" &&
-    record.tokenId
+    (record.v2State === "registered" ||
+      (record.status === "Grace" && record.v2State === "absent")) &&
+    record.tokenId &&
+    /^\d+$/.test(record.tokenId)
   ) {
     return {
       contract: MAINNET_CONTRACTS.ENS_V2_ETH_REGISTRY,

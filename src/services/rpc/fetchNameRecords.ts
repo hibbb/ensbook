@@ -78,9 +78,10 @@ export async function fetchNameRecordsRPC(
         r.status = lifecycle(expiry, V2_GRACE, now);
         r.expiryTime = expiry;
         r.releaseTime = expiry ? expiry + V2_GRACE : 0;
+        // Expired V2 names retain their token ID for renewal and market observation.
+        r.tokenId = state.tokenId.toString();
         if (state.status === 2) {
           r.owner = latestOwner === zeroAddress ? null : latestOwner;
-          r.tokenId = state.tokenId.toString();
         }
         return;
       }

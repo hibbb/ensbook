@@ -13,7 +13,8 @@ import {
   accountHoldings,
 } from "../src/utils/nameRecords";
 import { parseAndClassifyInputs } from "../src/utils/parseInputs";
-import { ensActionUrl } from "../src/utils/ens";
+import { ensActionUrl, currentAsset } from "../src/utils/ens";
+import { MAINNET_CONTRACTS } from "../src/config/contracts";
 import { fetchNameRecordsRPC } from "../src/services/rpc/fetchNameRecords";
 import { fetchNameHistory } from "../src/services/graph/fetchNameRecords";
 import { generateICS, generateGoogleCalendarUrl } from "../src/utils/calendar";
@@ -50,6 +51,91 @@ const record = (label: string, fields: Partial<NameRecord> = {}) => ({
   status: "Active" as const,
   protocol: "v1" as const,
   ...fields,
+});
+
+it.each(["Active", "Grace"] as const)(
+  "queries the current V2 token for a %s name through the RPC and market services",
+  async (status) => {
+    vi.resetModules();
+    const { fetchMarketPrice } = await import("../src/services/market/opensea");
+    const identity = createNameRecord("gains");
+    const tokenId = (BigInt(identity.labelhash) & ~((1n << 32n) - 1n)) | 5n;
+    mock.rpc.mockResolvedValueOnce([
+      {
+        status: "success",
+        result: {
+          status: status === "Active" ? 2 : 0,
+          expiry: status === "Active" ? 2_000_100_000n : 1_999_999_000n,
+          latestOwner: "0x0000000000000000000000000000000000000001",
+          tokenId,
+        },
+      },
+      { status: "success", result: 0n },
+    ]);
+    const [name] = await fetchNameRecordsRPC(["gains"]);
+    expect(name).toMatchObject({
+      protocol: "v2",
+      status,
+      tokenId: tokenId.toString(),
+    });
+    if (status === "Grace") expect(name.owner).toBeNull();
+    const asset = currentAsset(name)!;
+    expect(asset).toEqual({
+      contract: MAINNET_CONTRACTS.ENS_V2_ETH_REGISTRY,
+      tokenId: tokenId.toString(),
+    });
+    const fetch = vi.fn(async () =>
+      Response.json({
+        asset: { contract: asset.contract, identifier: asset.tokenId },
+        price_per_item: {
+          currency: "WETH",
+          decimals: 18,
+          value: "35000000000000000",
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    expect((await fetchMarketPrice(name, "offers"))?.amount).toBe(0.035);
+    expect(fetch.mock.calls).toHaveLength(1);
+    expect(vi.mocked(globalThis.fetch)).toHaveBeenCalledWith(
+      expect.stringContaining(
+        `/offers/collection/ens/nfts/${tokenId}/best?contract_address=${asset.contract}`,
+      ),
+      expect.any(Object),
+    );
+  },
+);
+
+it.each(["Premium", "Released", "Available", "Unknown"] as const)(
+  "skips V2 market requests for a %s name",
+  async (status) => {
+    vi.resetModules();
+    const { fetchMarketPrice } = await import("../src/services/market/opensea");
+    const name = record("alpha", {
+      protocol: "v2",
+      v2State: "absent",
+      tokenId: "123",
+      status,
+    });
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    expect(currentAsset(name)).toBeNull();
+    expect(await fetchMarketPrice(name, "offers")).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  },
+);
+
+it("keeps stale or incomplete V2 identities out of market requests", () => {
+  const name = record("alpha", {
+    protocol: "v2",
+    v2State: "registered",
+    tokenId: "123",
+  });
+  expect(currentAsset({ ...name, stale: true })).toBeNull();
+  expect(currentAsset({ ...name, tokenId: undefined })).toBeNull();
+  expect(currentAsset({ ...name, tokenId: "unknown" })).toBeNull();
+  expect(currentAsset({ ...name, v2State: "unknown" })).toBeNull();
+  expect(currentAsset({ ...name, v2State: "reserved" })).toBeNull();
 });
 
 it("uses the displayed rows for both the deletion count and its exact labels", () => {
