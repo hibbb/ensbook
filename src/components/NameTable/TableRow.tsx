@@ -122,7 +122,7 @@ export const TableRow = ({
         )}
       </td>
 
-      <td className="text-right">
+      <td className="text-left">
         {isLoading ? (
           loadingCell
         ) : (
