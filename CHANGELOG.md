@@ -3,6 +3,21 @@
 所有重要的变更都会记录在此文件中。
 格式遵循 [Conventional Commits](https://www.conventionalcommits.org/)。
 
+## v3.5.3
+
+### <!-- 0 -->🚀 Features
+
+- 接入 V2 正常及宽限期名称市场报价
+
+### <!-- 1 -->🐛 Bug Fixes
+
+- 按可见范围加载市场报价并取消失效请求
+- 优化市场报价缓存重试并细化查询失败提示
+
+### <!-- 5 -->🎨 Styling
+
+- 将 Action 栏占位符改为左对齐
+
 ## v3.5.2
 
 ### <!-- 10 -->💼 Other
@@ -12,6 +27,10 @@
 ### <!-- 3 -->📚 Documentation
 
 - update changelog for v3.5.1
+
+### <!-- 7 -->⚙️ Miscellaneous Tasks
+
+- v3.5.2
 
 ## v3.5.1
 
