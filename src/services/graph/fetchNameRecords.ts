@@ -4,14 +4,26 @@ import { timestamp } from "../../utils/lifecycle";
 import { queryData } from "./client";
 
 type History = { registeredTime: number; expiryTime: number };
-export type NameHistory = { v1?: History; v2?: History };
+export type NameHistory = {
+  v1?: History & {
+    registrant?: string;
+    indexedBlock?: number;
+    indexedTimestamp?: number;
+  };
+  v2?: History;
+};
 
 interface HistoryResponse {
   registrations: {
     labelName: string;
     expiryDate: string;
     registrationDate: string;
+    registrant?: { id: string };
   }[];
+  _meta?: {
+    block: { number: number; timestamp?: number | null };
+    hasIndexingErrors: boolean;
+  };
   ensv2NameSlots: {
     label: string;
     migratedFromV1: boolean;
@@ -25,8 +37,9 @@ export async function fetchNameHistory(labels: string[], signal: AbortSignal) {
   const result = await queryData(
     {
       str: `query NameHistory($labels: [String!]!, $registry: Bytes!) {
+        _meta { block { number timestamp } hasIndexingErrors }
         registrations(first: ${BATCH_CONFIG.GRAPH_CHUNK_SIZE}, where: {labelName_in: $labels}) {
-          labelName expiryDate registrationDate
+          labelName expiryDate registrationDate registrant { id }
         }
         ensv2NameSlots(first: ${BATCH_CONFIG.GRAPH_CHUNK_SIZE}, where: {registry: $registry, label_in: $labels}) {
           label migratedFromV1 currentResource { createdAt } expiryDate
@@ -45,6 +58,12 @@ export async function fetchNameHistory(labels: string[], signal: AbortSignal) {
       v1: {
         registeredTime: timestamp(r.registrationDate),
         expiryTime: timestamp(r.expiryDate),
+        registrant:
+          data._meta?.hasIndexingErrors === false
+            ? r.registrant?.id
+            : undefined,
+        indexedBlock: data._meta?.block.number,
+        indexedTimestamp: timestamp(data._meta?.block.timestamp),
       },
     });
   }

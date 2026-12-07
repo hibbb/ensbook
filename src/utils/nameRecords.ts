@@ -1,5 +1,10 @@
 import { labelhash, namehash } from "viem/ens";
+import { isAddress, zeroAddress } from "viem";
 import type { NameRecord } from "../types/ensNames";
+import type { NameHistory } from "../services/graph/fetchNameRecords";
+import { MAINNET_CONTRACTS } from "../config/contracts";
+import { GRACE_PERIOD_DURATION } from "../config/constants";
+import { lifecycle } from "./lifecycle";
 import { labelLength } from "./labels";
 
 /** Local identity and metadata are available before any network request. */
@@ -26,6 +31,73 @@ export function createNameRecord(
     level: 0,
     memo: "",
   };
+}
+
+export function enrichHistory(
+  record: NameRecord,
+  indexed?: NameHistory,
+): NameRecord {
+  if (!indexed || record.dataSource === "local") return record;
+  if (
+    record.v2State === "absent" &&
+    record.registrationEligibility === "eligible" &&
+    record.status === "Available" &&
+    indexed.v1 &&
+    !indexed.v2 &&
+    lifecycle(indexed.v1.expiryTime) === "Released"
+  ) {
+    return {
+      ...record,
+      protocol: "v1",
+      status: "Released",
+      registeredTime: indexed.v1.registeredTime,
+      expiryTime: indexed.v1.expiryTime,
+      releaseTime: indexed.v1.expiryTime + GRACE_PERIOD_DURATION,
+      owner: null,
+    };
+  }
+  const sameVersion =
+    record.protocol === "unknown" ? undefined : indexed[record.protocol];
+  if (!sameVersion || sameVersion.expiryTime !== record.expiryTime)
+    return record;
+  const enriched = { ...record, registeredTime: sameVersion.registeredTime };
+  const v1 = indexed.v1;
+  const registrant =
+    typeof v1?.registrant === "string"
+      ? v1.registrant.toLowerCase()
+      : undefined;
+  const indexedBlock = v1?.indexedBlock;
+  if (
+    record.protocol === "v1" &&
+    record.status === "Grace" &&
+    !record.stale &&
+    !record.owner &&
+    record.v1WrapperState !== "wrapped" &&
+    record.expiryTime > 0 &&
+    v1?.indexedTimestamp &&
+    v1.indexedTimestamp >= record.expiryTime &&
+    typeof indexedBlock === "number" &&
+    Number.isSafeInteger(indexedBlock) &&
+    indexedBlock > 0 &&
+    record.blockNumber &&
+    /^\d+$/.test(record.blockNumber) &&
+    BigInt(indexedBlock) <= BigInt(record.blockNumber) &&
+    registrant &&
+    isAddress(registrant) &&
+    registrant !== zeroAddress &&
+    registrant !== MAINNET_CONTRACTS.ENS_NAME_WRAPPER.toLowerCase()
+  ) {
+    // V1 tokens cannot transfer during grace. An index that has reached
+    // this expiry, with the same expiry and no future block, can supply the
+    // unwrapped registrant even though Registrar.ownerOf now reverts.
+    return {
+      ...enriched,
+      owner: registrant,
+      wrapped: false,
+      v1WrapperState: "unwrapped",
+    };
+  }
+  return enriched;
 }
 
 /** Keep pending and in-grace rows until current chain data contradicts the index. */

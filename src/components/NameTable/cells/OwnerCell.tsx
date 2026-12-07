@@ -80,6 +80,12 @@ export const OwnerCell = ({ record, disableLink }: OwnerCellProps) => {
           </div>
         )}
 
+        {record.status === "Grace" && (
+          <div className="border-t border-white/10 pt-2 text-xs text-gray-400 max-w-[240px]">
+            {t("table.cell.grace_owner")}
+          </div>
+        )}
+
         {/* 底部提示：点击查看持仓 */}
         {!disableLink && (
           <div className="pt-2 pb-1 border-t border-white/10 text-center">

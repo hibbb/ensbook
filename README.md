@@ -64,9 +64,9 @@ ENSBook designs two complementary workspaces for different user needs:
 
 ### ENSv1 and ENSv2
 
-- Current owners, expiry dates and registration eligibility come from RPC reads at a single block. The Graph supplements historical dates and address/owner discovery.
+- Current owners, expiry dates and registration eligibility come from RPC reads at a single block. The Graph supplements historical dates, address/owner discovery and verified unwrapped V1 holders during grace.
 - Filter by V1, V2 or unknown version. V2 names carry a `v2` marker. Bulk deletion by wrapper state applies to matching V1 rows in the filtered list.
-- The owner column displays the name holder, including the actual holder of a wrapped name. A missing owner is shown as a placeholder.
+- The owner column displays the name holder, including the actual holder of a wrapped name. During grace it shows the confirmed holder at expiry, with a renewal notice in the tooltip. Unwrapped V1 holders require matching expiry dates and an error-free index that has reached expiry without passing the RPC snapshot block; otherwise a placeholder is shown.
 - V1 and V2 lifecycle calculations use their respective grace periods. Registration eligibility is checked separately from historical lifecycle information.
 
 | Status    | Meaning                                                                                                     |

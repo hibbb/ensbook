@@ -26,7 +26,7 @@ export const GRAPHQL_CONFIG = {
 
 // Invalidate owner lists produced by the old Domain.isMigrated filter.
 export const ENS_LABELS_QUERY_VERSION = "mainnet-v2-holdings-3";
-export const ENS_RECORDS_QUERY_VERSION = "mainnet-v2-status-3";
+export const ENS_RECORDS_QUERY_VERSION = "mainnet-v2-status-4";
 
 export const BATCH_CONFIG = {
   GRAPH_CHUNK_SIZE: 1000, // The Graph 分页限制

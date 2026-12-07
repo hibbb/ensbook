@@ -11,11 +11,15 @@ import {
   collectSnapshot,
   retainFailedSnapshots,
   accountHoldings,
+  enrichHistory,
 } from "../src/utils/nameRecords";
 import { parseAndClassifyInputs } from "../src/utils/parseInputs";
 import { ensActionUrl, currentAsset } from "../src/utils/ens";
 import { MAINNET_CONTRACTS } from "../src/config/contracts";
-import { fetchNameRecordsRPC } from "../src/services/rpc/fetchNameRecords";
+import {
+  fetchNameRecordsRPC,
+  fetchNameOwnersRPC,
+} from "../src/services/rpc/fetchNameRecords";
 import { fetchNameHistory } from "../src/services/graph/fetchNameRecords";
 import { generateICS, generateGoogleCalendarUrl } from "../src/utils/calendar";
 import { displayNumber } from "../src/utils/format";
@@ -78,7 +82,7 @@ it.each(["Active", "Grace"] as const)(
       status,
       tokenId: tokenId.toString(),
     });
-    if (status === "Grace") expect(name.owner).toBeNull();
+    expect(name.owner).toBe("0x0000000000000000000000000000000000000001");
     const asset = currentAsset(name)!;
     expect(asset).toEqual({
       contract: MAINNET_CONTRACTS.ENS_V2_ETH_REGISTRY,
@@ -103,6 +107,180 @@ it.each(["Active", "Grace"] as const)(
       ),
       expect.any(Object),
     );
+  },
+);
+
+const graceHolder = "0x0000000000000000000000000000000000000001";
+const graceRecord = () =>
+  record("alpha", {
+    status: "Grace",
+    blockNumber: "100",
+    expiryTime: 1_999_999_000,
+    releaseTime: 1_999_999_000 + 90 * 86400,
+  });
+
+it("reads a wrapped V1 grace holder when Registrar.ownerOf reverts", async () => {
+  const name = graceRecord();
+  mock.rpc.mockResolvedValueOnce([
+    { status: "failure" },
+    { status: "success", result: [graceHolder, 0, BigInt(name.releaseTime)] },
+  ]);
+  expect(await fetchNameOwnersRPC([name])).toEqual([
+    {
+      label: name.label,
+      blockNumber: "100",
+      owner: graceHolder,
+      wrapped: true,
+      v1WrapperState: "wrapped",
+    },
+  ]);
+  expect(mock.rpc).toHaveBeenLastCalledWith(
+    expect.objectContaining({ blockNumber: 100n }),
+  );
+});
+
+it.each([0n, 1_999_999_000n])(
+  "rejects stale or missing wrapper expiry %s",
+  async (expiry) => {
+    mock.rpc.mockResolvedValueOnce([
+      { status: "failure" },
+      { status: "success", result: [graceHolder, 0, expiry] },
+    ]);
+    expect((await fetchNameOwnersRPC([graceRecord()]))[0].owner).toBeNull();
+  },
+);
+
+it.each([false, true])(
+  "preserves active V1 ownership (wrapped: %s)",
+  async (wrapped) => {
+    mock.rpc.mockResolvedValueOnce([
+      {
+        status: "success",
+        result: wrapped ? MAINNET_CONTRACTS.ENS_NAME_WRAPPER : graceHolder,
+      },
+      {
+        status: "success",
+        result: [wrapped ? graceHolder : zeroAddress, 0, 0n],
+      },
+    ]);
+    const [owner] = await fetchNameOwnersRPC([
+      record("alpha", { blockNumber: "100" }),
+    ]);
+    expect(owner).toMatchObject({ owner: graceHolder, wrapped });
+  },
+);
+
+it("only fills unwrapped V1 grace ownership from a matching index that reached expiry", async () => {
+  const name = graceRecord();
+  mock.graph.mockResolvedValueOnce({
+    _meta: {
+      block: { number: 99, timestamp: name.expiryTime },
+      hasIndexingErrors: false,
+    },
+    registrations: [
+      {
+        labelName: "alpha",
+        expiryDate: String(name.expiryTime),
+        registrationDate: "500",
+        registrant: { id: graceHolder },
+      },
+    ],
+    ensv2NameSlots: [],
+  });
+  const history = (
+    await fetchNameHistory(["alpha"], new AbortController().signal)
+  ).get("alpha")!;
+  expect(enrichHistory(name, history)).toMatchObject({
+    owner: graceHolder,
+    wrapped: false,
+    v1WrapperState: "unwrapped",
+    registeredTime: 500,
+  });
+  for (const invalid of [
+    { expiryTime: name.expiryTime - 1 },
+    { indexedTimestamp: name.expiryTime - 1 },
+    { indexedTimestamp: 0 },
+    { indexedBlock: 101 },
+    { indexedBlock: undefined },
+    { registrant: undefined },
+    { registrant: "unknown" },
+    { registrant: zeroAddress },
+    { registrant: MAINNET_CONTRACTS.ENS_NAME_WRAPPER },
+  ]) {
+    expect(
+      enrichHistory(name, { v1: { ...history.v1!, ...invalid } }).owner,
+    ).toBeNull();
+  }
+  for (const invalid of [
+    { status: "Active" as const },
+    { status: "Premium" as const },
+    { status: "Released" as const },
+    { status: "Unknown" as const },
+    { protocol: "v2" as const },
+    { stale: true },
+    { blockNumber: undefined },
+    { blockNumber: "unknown" },
+    { v1WrapperState: "wrapped" as const },
+  ]) {
+    expect(enrichHistory({ ...name, ...invalid }, history).owner).toBeNull();
+  }
+  const chainOwner = "0x0000000000000000000000000000000000000002";
+  expect(enrichHistory({ ...name, owner: chainOwner }, history).owner).toBe(
+    chainOwner,
+  );
+  expect(enrichHistory(name).owner).toBeNull();
+});
+
+it("does not trust ownership from an index with errors or missing metadata", async () => {
+  const name = graceRecord();
+  for (const metadata of [
+    undefined,
+    {
+      block: { number: 99, timestamp: name.expiryTime },
+      hasIndexingErrors: true,
+    },
+  ]) {
+    mock.graph.mockResolvedValueOnce({
+      _meta: metadata,
+      registrations: [
+        {
+          labelName: "alpha",
+          expiryDate: String(name.expiryTime),
+          registrationDate: "500",
+          registrant: { id: graceHolder },
+        },
+      ],
+      ensv2NameSlots: [],
+    });
+    const history = (
+      await fetchNameHistory(["alpha"], new AbortController().signal)
+    ).get("alpha");
+    expect(enrichHistory(name, history).owner).toBeNull();
+  }
+});
+
+it.each(["Premium", "Released"] as const)(
+  "clears V2 holders after grace (%s)",
+  async (status) => {
+    const expiry =
+      status === "Premium"
+        ? 2_000_000_000 - 28 * 86400
+        : 2_000_000_000 - 60 * 86400;
+    mock.rpc.mockResolvedValueOnce([
+      {
+        status: "success",
+        result: {
+          status: 0,
+          expiry: BigInt(expiry),
+          latestOwner: graceHolder,
+          tokenId: 1n,
+        },
+      },
+      { status: "success", result: 0n },
+    ]);
+    const [name] = await fetchNameRecordsRPC(["alpha"]);
+    expect(name.status).toBe(status);
+    expect(name.owner).toBeNull();
   },
 );
 

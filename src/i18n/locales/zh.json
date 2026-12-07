@@ -228,6 +228,7 @@
       "index_tooltip": "单击切换标记颜色",
       "copy_name_hint": "单击复制 {{name}}",
       "owner_addr": "所有者地址",
+      "grace_owner": "宽限期内显示到期时的持有人，续费后才能恢复正常使用或交易。",
       "primary_name": "主域名",
       "copy_addr": "复制地址",
       "copy_primary": "复制主域名",

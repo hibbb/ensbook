@@ -80,7 +80,7 @@ export async function fetchNameRecordsRPC(
         r.releaseTime = expiry ? expiry + V2_GRACE : 0;
         // Expired V2 names retain their token ID for renewal and market observation.
         r.tokenId = state.tokenId.toString();
-        if (state.status === 2) {
+        if (state.status === 2 || r.status === "Grace") {
           r.owner = latestOwner === zeroAddress ? null : latestOwner;
         }
         return;
@@ -160,7 +160,7 @@ export async function fetchNameOwnersRPC(
               {
                 address: contracts.ENS_NAME_WRAPPER,
                 abi: ensNameWrapperAbi,
-                functionName: "ownerOf",
+                functionName: "getData",
                 args: [BigInt(record.namehash)],
               },
             ] as const,
@@ -173,7 +173,8 @@ export async function fetchNameOwnersRPC(
       }
       group.forEach((record, index) => {
         const holder = results[2 * index]?.result;
-        const wrappedHolder = results[2 * index + 1]?.result;
+        const wrappedData = results[2 * index + 1]?.result;
+        const wrappedHolder = wrappedData?.[0];
         const ownership: NameOwnership = {
           label: record.label,
           blockNumber,
@@ -192,6 +193,18 @@ export async function fetchNameOwnersRPC(
             typeof owner === "string" && owner !== zeroAddress
               ? owner.toLowerCase()
               : null;
+        } else if (
+          record.status === "Grace" &&
+          record.releaseTime > 0 &&
+          typeof wrappedHolder === "string" &&
+          wrappedHolder !== zeroAddress &&
+          timestamp(wrappedData?.[2]) === record.releaseTime
+        ) {
+          // Registrar.ownerOf reverts at expiry. The wrapper retains the
+          // holder through grace; match its expiry to this registration.
+          ownership.wrapped = true;
+          ownership.v1WrapperState = "wrapped";
+          ownership.owner = wrappedHolder.toLowerCase();
         }
         owners.push(ownership);
       });

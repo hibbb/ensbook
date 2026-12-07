@@ -228,6 +228,7 @@
       "index_tooltip": "Click to toggle Marker",
       "copy_name_hint": "Click to copy {{name}}",
       "owner_addr": "Owner Address",
+      "grace_owner": "Holder at expiry. Renew to restore normal use or trading.",
       "primary_name": "Primary Name",
       "copy_addr": "Copy Address",
       "copy_primary": "Copy Primary Name",

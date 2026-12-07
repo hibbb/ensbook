@@ -32,6 +32,7 @@ export interface NameRecord {
   blockNumber?: string;
   tokenId?: string; // Current ENSv2 Registry NFT
   wrapped: boolean;
+  /** Current holder while active; confirmed holder at expiry during grace. */
   owner: string | null;
   ownerPrimaryName?: string;
 

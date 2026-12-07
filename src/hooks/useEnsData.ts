@@ -16,12 +16,7 @@ import {
 } from "../services/rpc/fetchNameRecords";
 import { canonicalLabel } from "../utils/labels";
 import { ENS_COLLECTIONS } from "../config/collections";
-import { lifecycle } from "../utils/lifecycle";
-import {
-  BATCH_CONFIG,
-  ENS_RECORDS_QUERY_VERSION,
-  GRACE_PERIOD_DURATION,
-} from "../config/constants";
+import { BATCH_CONFIG, ENS_RECORDS_QUERY_VERSION } from "../config/constants";
 import { SUBGRAPH_URL } from "../config/env";
 import {
   getFullUserData,
@@ -31,6 +26,7 @@ import {
   createNameRecord,
   retainFailedSnapshots,
   collectSnapshot,
+  enrichHistory,
 } from "../utils/nameRecords";
 import type { NameRecord } from "../types/ensNames";
 import type { NameHistory } from "../services/graph/fetchNameRecords";
@@ -47,32 +43,6 @@ function normalizeLabels(labels: string[]) {
       }),
     ),
   );
-}
-
-function enrichHistory(record: NameRecord, indexed?: NameHistory): NameRecord {
-  if (!indexed || record.dataSource === "local") return record;
-  if (
-    record.v2State === "absent" &&
-    record.registrationEligibility === "eligible" &&
-    record.status === "Available" &&
-    indexed.v1 &&
-    !indexed.v2 &&
-    lifecycle(indexed.v1.expiryTime) === "Released"
-  ) {
-    return {
-      ...record,
-      protocol: "v1" as const,
-      status: "Released" as const,
-      ...indexed.v1,
-      releaseTime: indexed.v1.expiryTime + GRACE_PERIOD_DURATION,
-      owner: null,
-    };
-  }
-  const sameVersion =
-    record.protocol === "unknown" ? undefined : indexed[record.protocol];
-  return sameVersion && sameVersion.expiryTime === record.expiryTime
-    ? { ...record, registeredTime: sameVersion.registeredTime }
-    : record;
 }
 
 function useRecords(input: string[], scope: string[]) {
@@ -194,8 +164,8 @@ function useRecords(input: string[], scope: string[]) {
     return owners;
   }, [queryClient, cachedRecords, rpc.data, ownership.data]);
 
-  // History only enriches successful RPC facts. A slow or unavailable subgraph
-  // must not delay current ownership, expiry, or registration eligibility.
+  // History may also recover an unwrapped V1 grace holder. Slow history must
+  // not delay lifecycle, direct RPC ownership, or registration eligibility.
   const historyBatches = useMemo(() => {
     const batches: string[][] = [];
     for (let i = 0; i < labels.length; i += BATCH_CONFIG.GRAPH_CHUNK_SIZE) {
@@ -218,7 +188,7 @@ function useRecords(input: string[], scope: string[]) {
   );
   const history = useQueries({
     queries: historyBatches.map((batch) => ({
-      queryKey: ["name-history", batch, "mainnet-v2-schema-2"],
+      queryKey: ["name-history", batch, "mainnet-v2-schema-3"],
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         fetchNameHistory(
           batch,
@@ -305,7 +275,7 @@ function useRecords(input: string[], scope: string[]) {
         if (!result.isError && SUBGRAPH_URL) {
           for (const batch of historyBatches) {
             void queryClient.invalidateQueries({
-              queryKey: ["name-history", batch, "mainnet-v2-schema-2"],
+              queryKey: ["name-history", batch, "mainnet-v2-schema-3"],
               exact: true,
             });
           }

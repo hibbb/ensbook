@@ -54,13 +54,15 @@ export const ensNameWrapperAbi = [
         type: "uint256",
       },
     ],
-    name: "ownerOf",
+    name: "getData",
     outputs: [
       {
         internalType: "address",
         name: "owner",
         type: "address",
       },
+      { name: "fuses", type: "uint32" },
+      { name: "expiry", type: "uint64" },
     ],
     stateMutability: "view",
     type: "function",
