@@ -3,12 +3,22 @@
 所有重要的变更都会记录在此文件中。
 格式遵循 [Conventional Commits](https://www.conventionalcommits.org/)。
 
+## v3.5.5
+
+### <!-- 2 -->🚜 Refactor
+
+- 使用 USD 展示溢价并移除 ETH 汇率换算
+
 ## v3.5.4
 
 ### <!-- 1 -->🐛 Bug Fixes
 
 - 补齐宽限期名称的可靠持有人信息
 - 将批量删除分类从包装状态改为名称版本
+
+### <!-- 7 -->⚙️ Miscellaneous Tasks
+
+- v3.5.4
 
 ## v3.5.3
 
