@@ -3,6 +3,13 @@
 所有重要的变更都会记录在此文件中。
 格式遵循 [Conventional Commits](https://www.conventionalcommits.org/)。
 
+## v3.5.4
+
+### <!-- 1 -->🐛 Bug Fixes
+
+- 补齐宽限期名称的可靠持有人信息
+- 将批量删除分类从包装状态改为名称版本
+
 ## v3.5.3
 
 ### <!-- 0 -->🚀 Features
@@ -17,6 +24,10 @@
 ### <!-- 5 -->🎨 Styling
 
 - 将 Action 栏占位符改为左对齐
+
+### <!-- 7 -->⚙️ Miscellaneous Tasks
+
+- v3.5.3
 
 ## v3.5.2
 
