@@ -110,19 +110,3 @@ export const ensV2EthRegistryAbi = [
     ],
   },
 ] as const;
-
-export const ethPriceFeedAbi = [
-  {
-    inputs: [],
-    name: "latestAnswer",
-    outputs: [
-      {
-        internalType: "int256",
-        name: "",
-        type: "int256",
-      },
-    ],
-    stateMutability: "view",
-    type: "function",
-  },
-] as const;

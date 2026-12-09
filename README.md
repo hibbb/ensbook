@@ -80,6 +80,7 @@ ENSBook designs two complementary workspaces for different user needs:
 
 An unavailable history service may cause a previously released name to display as Available.
 Unknown status does not imply that a name can be registered.
+Temporary premiums display a local USD estimate and the remaining cooldown time, without an ETH exchange-rate request. This estimate excludes base registration and network fees; the official ENS App provides the final quote.
 
 ### Official Registration, Renewal and Reminders
 

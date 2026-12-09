@@ -1,5 +1,7 @@
 import type { NameRecord } from "../types/ensNames";
 import { MAINNET_CONTRACTS } from "../config/contracts";
+import { PREMIUM_PERIOD_DURATION } from "../config/constants";
+import { timestamp } from "./lifecycle";
 
 export const ensAppUrl = (
   label: string,
@@ -54,7 +56,6 @@ export function currentAsset(record: NameRecord) {
 
 export const isActive = (status?: string) => status === "Active";
 export const isGrace = (status?: string) => status === "Grace";
-export const isPremium = (status?: string) => status === "Premium";
 export const isReleased = (status?: string) => status === "Released";
 export const isAvailable = (status?: string) => status === "Available";
 
@@ -68,24 +69,17 @@ export const isRegistrationEligible = (
   record.status !== "Unknown" &&
   record.registrationEligibility === "eligible";
 
-export const fetchPremiumPrice = (
+/** USD estimate using the existing decay curve, separate from a contract quote. */
+export const estimatePremiumUsd = (
   releaseTime: number,
-  decimals: number = 0,
-): string => {
-  if (!releaseTime) return (0).toFixed(decimals);
+  now: number,
+): number | null => {
+  if (!timestamp(releaseTime) || !timestamp(now) || now < releaseTime)
+    return null;
+  if (now >= releaseTime + PREMIUM_PERIOD_DURATION) return 0;
 
   const START_PRICE = 100_000_000;
-  const OFFSET = 47.6837158203125;
-  const FACTOR = 0.5;
-
-  const now = Date.now();
-  const releaseTimeMs = releaseTime * 1000;
-
-  const diffMs = now - releaseTimeMs;
-  const daysPassed = diffMs / (24 * 60 * 60 * 1000);
-
-  const currentPremium = START_PRICE * Math.pow(FACTOR, daysPassed) - OFFSET;
-  const exactPrice = Math.max(currentPremium, 0);
-
-  return exactPrice.toFixed(decimals);
+  const offset = START_PRICE * 2 ** (-PREMIUM_PERIOD_DURATION / 86400);
+  const daysPassed = (now - releaseTime) / 86400;
+  return Math.max(START_PRICE * 2 ** -daysPassed - offset, 0);
 };

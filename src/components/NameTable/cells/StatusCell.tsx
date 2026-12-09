@@ -1,7 +1,6 @@
 // src/components/NameTable/cells/StatusCell.tsx
 
 import { useTranslation } from "react-i18next";
-import { usePremiumEthPrice } from "../../../hooks/usePremiumEthPrice";
 import {
   PREMIUM_PERIOD_DURATION,
   STATUS_COLOR_BG,
@@ -9,7 +8,8 @@ import {
 } from "../../../config/constants";
 import type { NameRecord } from "../../../types/ensNames";
 import { Tooltip } from "../../ui/Tooltip";
-import { formatDate } from "../../../utils/format";
+import { formatDate, formatPremiumUsd } from "../../../utils/format";
+import { estimatePremiumUsd } from "../../../utils/ens";
 
 const formatRemainingTime = (seconds: number) => {
   if (seconds <= 0) return "Over";
@@ -30,6 +30,10 @@ export const StatusCell = ({ record, now }: StatusCellProps) => {
   const bgClass = STATUS_COLOR_BG[record.status] || "bg-gray-50";
   const textClass = STATUS_COLOR_TEXT[record.status] || "text-text-main";
   const statusClass = `${bgClass} ${textClass} border-table-border`;
+  const premiumUsd =
+    record.status === "Premium"
+      ? estimatePremiumUsd(record.releaseTime, now)
+      : null;
 
   const getTooltipContent = () => {
     if (record.status === "Unknown") {
@@ -96,36 +100,47 @@ export const StatusCell = ({ record, now }: StatusCellProps) => {
             </span>
           </div>
         ))}
+        {record.status === "Premium" && (
+          <div className="border-t border-white/10 mt-1 pt-2 text-xs text-gray-400 max-w-[280px]">
+            <div className="flex justify-between items-center gap-4 mb-1">
+              <span>{t("table.cell.premium_amount")}</span>
+              <span className="font-mono whitespace-nowrap text-gray-300">
+                {formatPremiumUsd(premiumUsd)}
+              </span>
+            </div>
+            {t("table.cell.premium_estimate")}
+          </div>
+        )}
       </div>
     );
   };
-
-  const premiumEthPrice = usePremiumEthPrice(
-    record.status,
-    record.releaseTime || 0,
-    now,
-  );
 
   const renderContent = () => {
     if (record.status === "Unknown") return <span>{t("common.unknown")}</span>;
 
     if (record.status === "Premium") {
-      const remaining = record.releaseTime
-        ? formatRemainingTime(
-            record.releaseTime + PREMIUM_PERIOD_DURATION - now,
-          )
-        : "";
+      const remaining =
+        premiumUsd !== null
+          ? formatRemainingTime(
+              record.releaseTime + PREMIUM_PERIOD_DURATION - now,
+            )
+          : "";
 
       return (
         <div className="flex items-center gap-1 font-sans">
           <div className="flex items-center gap-1 text-[11px]">
-            <span className="leading-none">Ξ</span>
-            <span className="font-mono">{premiumEthPrice || "-"}</span>
+            <span className="font-mono">
+              {formatPremiumUsd(premiumUsd, true)}
+            </span>
           </div>
-          <span className="opacity-50 text-[10px]">|</span>
-          <span className="font-mono font-light text-[10px] opacity-90">
-            {remaining}
-          </span>
+          {remaining && (
+            <>
+              <span className="opacity-50 text-[10px]">|</span>
+              <span className="font-mono font-light text-[10px] opacity-90">
+                {remaining}
+              </span>
+            </>
+          )}
         </div>
       );
     }

@@ -237,6 +237,8 @@
       "release_time": "释放时间",
       "current_time": "当前时间",
       "premium_end": "溢价结束",
+      "premium_amount": "溢价估算（USD）",
+      "premium_estimate": "估算的额外溢价，单位 USD，不含基础注册费和网络费用；实际金额以官方 ENS App 为准。",
       "renew": "续费",
       "set_reminder": "设置续费提醒",
       "register": "注册",

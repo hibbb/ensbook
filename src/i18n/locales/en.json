@@ -237,6 +237,8 @@
       "release_time": "Released",
       "current_time": "Current",
       "premium_end": "Premium Ends",
+      "premium_amount": "Premium estimate (USD)",
+      "premium_estimate": "Estimated additional premium in USD, excluding the base registration fee and network fees. The final price is shown in the official ENS App.",
       "renew": "Renew",
       "set_reminder": "Set Reminder",
       "register": "Register",

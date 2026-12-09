@@ -33,6 +33,23 @@ export const formatDate = (timestamp: number): string => {
   return zhCNTimeFormatter.format(date);
 };
 
+const usdFormatter = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+export const formatPremiumUsd = (
+  amount: number | null,
+  compact = false,
+): string => {
+  if (amount === null || !Number.isFinite(amount) || amount < 0) return "-";
+  if (amount > 0 && amount < 0.01) return "<$0.01";
+  if (compact && amount >= 1000) return `≈$${displayNumber(amount)}`;
+  return `≈${usdFormatter.format(amount)}`;
+};
+
 /**
  * 截短以太坊地址或哈希字符串
  * @param address - 原始字符串 (0x...)
