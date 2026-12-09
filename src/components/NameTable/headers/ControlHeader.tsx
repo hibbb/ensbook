@@ -110,9 +110,9 @@ export const ControlHeader = ({
 
   const activeStatuses = [...groups.status.keys()].sort();
   const activeLengths = [...groups.length.keys()].sort((a, b) => a - b);
-  const hasWrapped = groups.wrapped.length > 0;
-  const hasUnwrapped = groups.unwrapped.length > 0;
-  const activeWrappedCount = Number(hasWrapped) + Number(hasUnwrapped);
+  const activeProtocols = (["v1", "v2", "unknown"] as const).filter(
+    (protocol) => groups.protocol.has(protocol),
+  );
 
   return (
     <ThWrapper className="justify-center">
@@ -209,45 +209,36 @@ export const ControlHeader = ({
                     <div className="h-px bg-gray-100 my-1 mx-2" />
                   </>
                 )}
-                {activeWrappedCount > 1 && (
+                {activeProtocols.length > 1 && (
                   <>
                     <div className="px-4 py-1 text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
-                      {t("table.delete.by_wrap")}
+                      {t("table.delete.by_version")}
                     </div>
-                    {hasWrapped && (
-                      <button
-                        onClick={() => handleItemClick(groups.wrapped)}
-                        className="w-full text-left px-4 py-2 text-gray-600 hover:bg-gray-200 hover:text-red-500 transition-colors flex items-center justify-between group/item"
-                      >
-                        <span>{t("table.filter.wrapped")}</span>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs opacity-60 font-sans font-regular">
-                            ({groups.wrapped.length})
+                    {activeProtocols.map((protocol) => {
+                      const labels = groups.protocol.get(protocol)!;
+                      return (
+                        <button
+                          key={protocol}
+                          onClick={() => handleItemClick(labels)}
+                          className="w-full text-left px-4 py-2 text-gray-600 hover:bg-gray-200 hover:text-red-500 transition-colors flex items-center justify-between group/item"
+                        >
+                          <span>
+                            {protocol === "unknown"
+                              ? t("common.unknown")
+                              : protocol.toUpperCase()}
                           </span>
-                          <FontAwesomeIcon
-                            icon={faTrash}
-                            className="opacity-0 group-hover/item:opacity-100 text-[10px]"
-                          />
-                        </div>
-                      </button>
-                    )}
-                    {hasUnwrapped && (
-                      <button
-                        onClick={() => handleItemClick(groups.unwrapped)}
-                        className="w-full text-left px-4 py-2 text-gray-600 hover:bg-gray-200 hover:text-red-500 transition-colors flex items-center justify-between group/item"
-                      >
-                        <span>{t("table.filter.unwrapped")}</span>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs opacity-60 font-sans font-regular">
-                            ({groups.unwrapped.length})
-                          </span>
-                          <FontAwesomeIcon
-                            icon={faTrash}
-                            className="opacity-0 group-hover/item:opacity-100 text-[10px]"
-                          />
-                        </div>
-                      </button>
-                    )}
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs opacity-60 font-sans font-regular">
+                              ({labels.length})
+                            </span>
+                            <FontAwesomeIcon
+                              icon={faTrash}
+                              className="opacity-0 group-hover/item:opacity-100 text-[10px]"
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
                     <div className="h-px bg-gray-100 my-1 mx-2" />
                   </>
                 )}

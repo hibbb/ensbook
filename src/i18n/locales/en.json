@@ -198,8 +198,6 @@
       "char": "chars",
       "all_versions": "All Versions",
       "all_show": "Show All",
-      "wrapped": "Wrapped",
-      "unwrapped": "Unwrapped",
       "registerable": "Registerable",
       "renewable": "Renewable",
       "show_all": "Show All",
@@ -221,7 +219,7 @@
       "tooltip": "Category Delete",
       "by_status": "Delete by Status",
       "by_length": "Delete by Length",
-      "by_wrap": "Delete by Wrap",
+      "by_version": "Delete by Version",
       "clear_all": "Clear All"
     },
     "cell": {

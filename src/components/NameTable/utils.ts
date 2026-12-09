@@ -147,17 +147,16 @@ export function restoreFilterConfig(
 export function groupDeletionTargets(records: NameRecord[]) {
   const status = new Map<string, string[]>();
   const length = new Map<number, string[]>();
-  const wrapped: string[] = [];
-  const unwrapped: string[] = [];
+  const protocol = new Map<NameRecord["protocol"], string[]>();
   for (const record of records) {
     if (record.dataSource !== "local" && !record.stale) {
       if (!status.has(record.status)) status.set(record.status, []);
       status.get(record.status)!.push(record.label);
-      if (record.v1WrapperState === "wrapped") wrapped.push(record.label);
-      if (record.v1WrapperState === "unwrapped") unwrapped.push(record.label);
+      if (!protocol.has(record.protocol)) protocol.set(record.protocol, []);
+      protocol.get(record.protocol)!.push(record.label);
     }
     if (!length.has(record.length)) length.set(record.length, []);
     length.get(record.length)!.push(record.label);
   }
-  return { status, length, wrapped, unwrapped };
+  return { status, length, protocol };
 }

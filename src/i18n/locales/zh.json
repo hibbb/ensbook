@@ -198,8 +198,6 @@
       "char": "字符",
       "all_versions": "全部版本",
       "all_show": "全部显示",
-      "wrapped": "Wrapped",
-      "unwrapped": "Unwrapped",
       "registerable": "可注册",
       "renewable": "可续费",
       "show_all": "显示所有域名",
@@ -221,7 +219,7 @@
       "tooltip": "分类删除",
       "by_status": "按状态删除",
       "by_length": "按长度删除",
-      "by_wrap": "按包装删除",
+      "by_version": "按版本删除",
       "clear_all": "全部清空"
     },
     "cell": {

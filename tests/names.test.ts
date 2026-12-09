@@ -332,8 +332,59 @@ it("uses the displayed rows for both the deletion count and its exact labels", (
   );
   const groups = groupDeletionTargets(visible);
   expect(groups.status.get("Active")).toEqual(["first"]);
+  expect(groups.protocol.get("v2")).toEqual(["first", "third"]);
+  expect(groups.protocol.has("v1")).toBe(false);
   expect(groups.length.get(5)).toEqual(["first", "third", "stale"]);
 });
+
+it("groups deletion targets by protocol independently of V1 wrapper state", () => {
+  const rows = [
+    record("wrapped", { v1WrapperState: "wrapped", wrapped: true }),
+    record("unwrapped", { v1WrapperState: "unwrapped" }),
+    record("unresolvedwrapper"),
+    record("v2", { protocol: "v2", v1WrapperState: "wrapped", wrapped: true }),
+    record("unregistered", { protocol: "unknown", status: "Available" }),
+    record("stalev1", { stale: true }),
+    record("stalev2", { protocol: "v2", stale: true }),
+    record("staleunknown", { protocol: "unknown", stale: true }),
+    createNameRecord("pending"),
+  ];
+  const groups = groupDeletionTargets(rows);
+  expect([...groups.protocol.entries()]).toEqual([
+    ["v1", ["wrapped", "unwrapped", "unresolvedwrapper"]],
+    ["v2", ["v2"]],
+    ["unknown", ["unregistered"]],
+  ]);
+  expect(groupDeletionTargets([]).protocol.size).toBe(0);
+});
+
+it.each(["v1", "v2", "unknown"] as const)(
+  "limits %s deletion to rows that pass the current combined filters",
+  (protocol) => {
+    const rows = [
+      record("included", { protocol, memo: "keep visible", level: 1 }),
+      record("withoutmemo", { protocol, level: 1 }),
+      record("wronglevel", { protocol, memo: "hidden", level: 2 }),
+      record("otherprotocol", {
+        protocol: protocol === "v1" ? "v2" : "v1",
+        memo: "hidden",
+        level: 1,
+      }),
+    ];
+    const visible = processNameRecords(
+      rows,
+      { field: "label", direction: "desc" },
+      restoreFilterConfig({
+        protocolType: protocol,
+        memoFilter: "with_memo",
+        levelList: [1],
+      }),
+    );
+    expect([...groupDeletionTargets(visible).protocol.entries()]).toEqual([
+      [protocol, ["included"]],
+    ]);
+  },
+);
 
 it("normalizes before counting Unicode code points and checking registration eligibility", async () => {
   expect(
