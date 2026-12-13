@@ -12,6 +12,7 @@ import {
   retainFailedSnapshots,
   accountHoldings,
   enrichHistory,
+  previousNameOwnership,
 } from "../src/utils/nameRecords";
 import { parseAndClassifyInputs } from "../src/utils/parseInputs";
 import { ensActionUrl, currentAsset } from "../src/utils/ens";
@@ -129,6 +130,8 @@ it("reads a wrapped V1 grace holder when Registrar.ownerOf reverts", async () =>
     {
       label: name.label,
       blockNumber: "100",
+      status: name.status,
+      expiryTime: name.expiryTime,
       owner: graceHolder,
       wrapped: true,
       v1WrapperState: "wrapped",
@@ -443,6 +446,39 @@ it("reuses the latest confirmed block even when another page refreshed more rece
     record("alpha", { blockNumber: "21", status: "Unknown", stale: true }),
   );
   expect(snapshots.get("alpha")).toEqual(confirmed);
+});
+
+it("retains the previous owner only as a display fallback for the same V1 registration", () => {
+  const current = graceRecord();
+  const previous = {
+    label: current.label,
+    blockNumber: "99",
+    status: current.status,
+    expiryTime: current.expiryTime,
+    owner: graceHolder,
+    wrapped: true,
+    v1WrapperState: "wrapped" as const,
+  };
+  expect(previousNameOwnership(current, previous)).toEqual({
+    owner: graceHolder,
+    blockNumber: "99",
+    v1WrapperState: "wrapped",
+  });
+  expect(current.owner).toBeNull();
+  expect(currentAsset(current)).toBeNull();
+  for (const record of [
+    { ...current, owner: "0xnewowner" },
+    { ...current, expiryTime: current.expiryTime + 1 },
+    { ...current, status: "Released" as const },
+    { ...current, protocol: "v2" as const },
+    { ...current, stale: true },
+    { ...current, blockNumber: "98" },
+  ]) {
+    expect(previousNameOwnership(record, previous)).toBeUndefined();
+  }
+  expect(
+    previousNameOwnership(current, { ...previous, owner: null }),
+  ).toBeUndefined();
 });
 
 it("a failed history refresh leaves the last successful query intact", async () => {

@@ -2,13 +2,10 @@
 
 import { useMemo, type MouseEventHandler } from "react";
 import { useTranslation } from "react-i18next";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
 
 import type { NameRecord } from "../../../types/ensNames";
 import { MemoEditor } from "../../MemoEditor";
 import { Tooltip } from "../../ui/Tooltip";
-import { NameCopyTooltip } from "./NameCopyTooltip";
 import {
   getCollectionTag,
   type CollectionTag,
@@ -49,69 +46,69 @@ export const NameCell = ({
   const isV2 = record.protocol === "v2";
   const fullName = `${record.label}.eth`;
 
-  // 计算标签
-  const tags = useMemo(() => {
-    if (!showCollectionTags) return []; // 如果不显示，直接返回空数组，节省计算
-    return getCollectionTag(record.label);
-  }, [record.label, showCollectionTags]);
-
   return (
-    <div className="h-12 flex items-center">
+    <div className="flex h-12 items-center gap-2 whitespace-nowrap">
       <button
         type="button"
         aria-haspopup="dialog"
         aria-label={t("dashboard.title", { name: fullName })}
         onClick={onOpenDashboard}
-        className="-ml-2 mr-0.5 flex size-10 shrink-0 items-center justify-center rounded-md text-xs text-gray-500 hover:text-cyan-700 focus-visible:outline-cyan-600 lg:size-8"
+        className="group/name flex min-w-0 items-baseline gap-0.5 rounded text-left focus-visible:outline-link"
       >
-        <FontAwesomeIcon icon={faCircleInfo} />
-      </button>
-      <div className="flex items-center gap-2 whitespace-nowrap">
-        <NameCopyTooltip name={fullName}>
-          <button
-            type="button"
-            aria-label={isV2 ? `${fullName} · V2` : fullName}
-            className="flex items-center gap-0.5 cursor-default text-left"
+        <span className="max-w-[120px] truncate font-sans text-base font-medium tracking-tight text-text-main transition-colors group-hover/name:text-link-hover sm:max-w-[200px]">
+          {record.label}
+        </span>
+        <span className="shrink-0 font-sans text-sm font-normal text-gray-400">
+          .eth
+        </span>
+        {isV2 && (
+          <sup
+            className="text-[9px] font-semibold text-link"
+            aria-hidden="true"
           >
-            <span className="text-base font-sans font-medium tracking-tight text-text-main transition-colors truncate max-w-[120px] sm:max-w-[200px]">
-              {record.label}
-            </span>
-            <span className="text-sm font-sans font-normal text-gray-400">
-              .eth
-            </span>
-            {isV2 && (
-              <sup
-                className="text-link text-[9px] font-semibold"
-                aria-hidden="true"
-              >
-                v2
-              </sup>
-            )}
-          </button>
-        </NameCopyTooltip>
-
-        {tags.length > 0 && (
-          <div className="flex items-center gap-1.5">
-            {tags.map((tag) => {
-              const badge = COLLECTION_BADGES[tag];
-              const tooltip = t(badge.tooltipKey);
-              return (
-                <Tooltip key={tag} content={tooltip}>
-                  <button
-                    type="button"
-                    aria-label={tooltip}
-                    className={`inline-flex h-4 w-4 items-center justify-center rounded-full font-mono text-[10px] font-semibold cursor-help ${badge.className}`}
-                  >
-                    {badge.label}
-                  </button>
-                </Tooltip>
-              );
-            })}
-          </div>
+            v2
+          </sup>
         )}
-
-        <MemoEditor label={record.label} memo={record.memo || ""} />
-      </div>
+      </button>
+      {showCollectionTags && <CollectionBadges label={record.label} />}
+      <MemoEditor label={record.label} memo={record.memo || ""} />
     </div>
   );
 };
+
+export function CollectionBadges({
+  label,
+  inDashboard = false,
+}: {
+  label: string;
+  inDashboard?: boolean;
+}) {
+  const { t } = useTranslation();
+  const tags = useMemo(() => getCollectionTag(label), [label]);
+  if (tags.length === 0) return null;
+  return (
+    <div className="flex items-center gap-1.5">
+      {tags.map((tag) => {
+        const badge = COLLECTION_BADGES[tag];
+        const description = t(badge.tooltipKey);
+        const className = `inline-flex h-4 w-4 items-center justify-center rounded-full font-mono text-[10px] font-semibold ${badge.className}`;
+        return inDashboard ? (
+          <span key={tag} title={description} className={className}>
+            <span aria-hidden="true">{badge.label}</span>
+            <span className="sr-only">{description}</span>
+          </span>
+        ) : (
+          <Tooltip key={tag} content={description}>
+            <button
+              type="button"
+              aria-label={description}
+              className={`${className} cursor-help`}
+            >
+              {badge.label}
+            </button>
+          </Tooltip>
+        );
+      })}
+    </div>
+  );
+}

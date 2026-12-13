@@ -11,8 +11,12 @@ import type { NameRecord } from "../../../types/ensNames";
 export function ActionCell({
   record,
   onReminder,
+  inDashboard = false,
+  now = Date.now() / 1000,
 }: {
   record: NameRecord;
+  inDashboard?: boolean;
+  now?: number;
   onReminder?: (record: NameRecord) => void;
 }) {
   const { t } = useTranslation();
@@ -20,7 +24,9 @@ export function ActionCell({
   const actionUrl = ensActionUrl(record);
   if (!actionUrl) return <span className="text-gray-300">—</span>;
   return (
-    <div className="h-12 flex gap-3 items-center">
+    <div
+      className={`flex flex-wrap items-center gap-3 ${inDashboard ? "" : "h-12"}`}
+    >
       <a
         className="inline-flex items-center gap-1.5 text-sm text-link"
         href={actionUrl}
@@ -37,15 +43,16 @@ export function ActionCell({
       {renewable &&
         onReminder &&
         (record.status === "Grace" ? record.releaseTime : record.expiryTime) >
-          Date.now() / 1000 && (
+          now && (
           <button
             type="button"
-            className="text-amber-500"
+            className="inline-flex items-center gap-1 text-amber-500"
             title={t("table.cell.set_reminder")}
             aria-label={t("table.cell.set_reminder")}
             onClick={() => onReminder(record)}
           >
             <FontAwesomeIcon icon={faBell} size="xs" />
+            {inDashboard && t("table.cell.set_reminder")}
           </button>
         )}
     </div>

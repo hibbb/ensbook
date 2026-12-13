@@ -39,12 +39,24 @@ export function marketQueryOptions(
   });
 }
 
-export const useMarketData = (record: NameRecord, isVisible: boolean) => {
-  const enabled = isVisible && !!currentAsset(record) && !!OPENSEA_API_KEY;
+export const useMarketData = (
+  record: NameRecord,
+  isVisible: boolean,
+  keepCachedQuote = false,
+) => {
+  const asset = currentAsset(record);
+  const previous =
+    keepCachedQuote && !asset ? record.previousOwnership : undefined;
+  // Keep the previous asset's cached quotes visible while verifying the NFT.
+  // Only a confirmed current asset can start a request.
+  const quoteRecord = previous
+    ? { ...record, v1WrapperState: previous.v1WrapperState }
+    : record;
+  const enabled = isVisible && !!asset && !!OPENSEA_API_KEY;
   const [listing, offer] = useQueries({
     queries: [
-      marketQueryOptions(record, "listings", enabled),
-      marketQueryOptions(record, "offers", enabled),
+      marketQueryOptions(quoteRecord, "listings", enabled),
+      marketQueryOptions(quoteRecord, "offers", enabled),
     ],
     // The last visible subscriber leaving aborts both queued and running work.
     subscribed: enabled,
@@ -59,6 +71,7 @@ export const useMarketData = (record: NameRecord, isVisible: boolean) => {
   };
   return {
     data,
+    isPreviousAsset: !!previous,
     isLoading:
       (listing.isLoading || offer.isLoading) && !listing.data && !offer.data,
   };

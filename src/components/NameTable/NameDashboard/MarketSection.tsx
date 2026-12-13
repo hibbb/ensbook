@@ -1,13 +1,11 @@
-import { useEffect } from "react";
+import { Fragment, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { SimpleMarketData } from "../../../types/marketData";
-import { ETHERSCAN_BASE_URL, OPENSEA_API_KEY } from "../../../config/env";
+import { OPENSEA_API_KEY } from "../../../config/env";
 import { openSeaRateLimiter } from "../../../services/market/opensea";
-import {
-  formatCountdown,
-  formatDate,
-  truncateAddress,
-} from "../../../utils/format";
+import { formatCountdown } from "../../../utils/format";
+import { AddressValue } from "./CopyValue";
+import { DashboardFields } from "./DashboardFields";
 import { RecentSales } from "./RecentSales";
 
 export function MarketSection({
@@ -28,122 +26,90 @@ export function MarketSection({
     [contract, tokenId],
   );
   return (
-    <section>
+    <section className="space-y-2">
       <h3>{t("table.header.market")} · OpenSea</h3>
-      <dl className="space-y-2">
+      <DashboardFields>
         {(["listing", "offer"] as const).map((side) => {
           const quote = market[side];
           const failed = market[`${side}Unavailable`];
           const loading = market[`${side}Loading`];
+          const makerLabel = t(
+            side === "listing" ? "dashboard.seller" : "dashboard.bidder",
+          );
           return (
-            <div
-              key={side}
-              className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2"
-            >
-              <dt className="text-gray-600">{t(`dashboard.${side}`)}</dt>
-              <dd className="break-all text-right">
-                {quote ? (
-                  <a
-                    href={quote.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`font-mono hover:underline ${side === "offer" ? "text-purple-700" : "text-cyan-700"}`}
-                  >
-                    {quote.exactAmount ?? quote.amount}{" "}
-                    <span className="whitespace-nowrap">{quote.currency}</span>
-                  </a>
-                ) : (
-                  !failed &&
-                  (loading
-                    ? t("common.loading")
-                    : quote === null
-                      ? t(`market.no_${side}`)
-                      : t("common.unknown"))
-                )}
-                {failed && (
-                  <span className="block text-xs text-amber-800">
-                    {t(
-                      quote
-                        ? "dashboard.outdated"
-                        : `market.${side}_unavailable`,
-                    )}
-                  </span>
-                )}
-              </dd>
-              {quote &&
-                (quote.maker ||
-                  quote.createdAt ||
-                  quote.expiresAt ||
-                  quote.scope) && (
-                  <dd className="col-span-full">
-                    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 text-xs [&>dd]:text-right [&>dt]:text-gray-600">
-                      {quote.scope && (
-                        <>
-                          <dt>{t("dashboard.offer_scope")}</dt>
-                          <dd>{t(`dashboard.scope_${quote.scope}`)}</dd>
-                        </>
+            <Fragment key={side}>
+              <div>
+                <dt className="text-gray-600">{t(`dashboard.${side}`)}</dt>
+                <dd className="break-all">
+                  {quote ? (
+                    <a
+                      href={quote.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`font-mono hover:underline ${side === "offer" ? "text-purple-600" : "text-text-main"}`}
+                    >
+                      {quote.exactAmount ?? quote.amount}{" "}
+                      <span className="whitespace-nowrap">
+                        {quote.currency}
+                      </span>
+                    </a>
+                  ) : (
+                    !failed &&
+                    (loading
+                      ? t("common.loading")
+                      : quote === null
+                        ? t(`market.no_${side}`)
+                        : t("common.unknown"))
+                  )}
+                  {failed && (
+                    <span className="block text-xs text-amber-800">
+                      {t(
+                        quote
+                          ? "dashboard.outdated"
+                          : `market.${side}_unavailable`,
                       )}
-                      {quote.maker && (
-                        <>
-                          <dt>
-                            {t(
-                              side === "listing"
-                                ? "dashboard.seller"
-                                : "dashboard.bidder",
-                            )}
-                          </dt>
-                          <dd>
-                            <a
-                              href={`${ETHERSCAN_BASE_URL}/address/${quote.maker}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="font-mono text-cyan-700 hover:underline"
-                              title={quote.maker}
-                            >
-                              {truncateAddress(quote.maker)}
-                            </a>
-                          </dd>
-                        </>
-                      )}
-                      {quote.createdAt && (
-                        <>
-                          <dt>{t("dashboard.order_created")}</dt>
-                          <dd className="font-mono">
-                            {formatDate(quote.createdAt)}
-                          </dd>
-                        </>
-                      )}
-                      {quote.expiresAt && (
-                        <>
-                          <dt>{t("dashboard.order_expires")}</dt>
-                          <dd className="font-mono">
-                            {formatDate(quote.expiresAt)}
-                          </dd>
-                          <dt>{t("dashboard.order_time_left")}</dt>
-                          <dd
-                            className={
-                              quote.expiresAt <= now
-                                ? "text-amber-800"
-                                : "font-mono"
-                            }
-                          >
-                            {quote.expiresAt > now
-                              ? formatCountdown(quote.expiresAt - now)
-                              : t("dashboard.order_ended")}
-                          </dd>
-                        </>
-                      )}
-                    </dl>
+                    </span>
+                  )}
+                </dd>
+              </div>
+              {quote?.scope && (
+                <div>
+                  <dt className="text-gray-600">
+                    {t("dashboard.offer_scope")}
+                  </dt>
+                  <dd>{t(`dashboard.scope_${quote.scope}`)}</dd>
+                </div>
+              )}
+              {quote?.maker && (
+                <div>
+                  <dt className="text-gray-600">{makerLabel}</dt>
+                  <dd>
+                    <AddressValue value={quote.maker} label={makerLabel} />
                   </dd>
-                )}
-            </div>
+                </div>
+              )}
+              {!!quote?.expiresAt && (
+                <div>
+                  <dt className="text-gray-600">
+                    {t("dashboard.order_time_left")}
+                  </dt>
+                  <dd
+                    className={
+                      quote.expiresAt > now ? "font-mono" : "text-amber-800"
+                    }
+                  >
+                    {quote.expiresAt > now
+                      ? formatCountdown(quote.expiresAt - now)
+                      : t("dashboard.order_ended")}
+                  </dd>
+                </div>
+              )}
+            </Fragment>
           );
         })}
-      </dl>
+      </DashboardFields>
       {grace && (
-        <p className="mt-2 text-xs text-amber-800">
-          {t("dashboard.grace_orders")}
-        </p>
+        <p className="text-xs text-amber-800">{t("dashboard.grace_orders")}</p>
       )}
       {OPENSEA_API_KEY && <RecentSales asset={asset} />}
     </section>

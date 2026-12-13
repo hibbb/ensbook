@@ -17,13 +17,15 @@ interface BaseModalProps {
     | "max-w-xl"
     | "max-w-2xl"
     | "max-w-3xl"
-    | "max-w-4xl";
+    | "max-w-4xl"
+    | "max-w-6xl";
   showCloseButton?: boolean;
   zIndex?: number;
   closeOnOverlayClick?: boolean; // 是否允许点击遮罩关闭
   closeOnEsc?: boolean; // 是否允许按 ESC 关闭
   fullScreenOnMobile?: boolean;
   closeLabel?: string;
+  ariaLabel?: string;
   returnFocusTo?: HTMLElement;
   fallbackFocusRef?: React.RefObject<HTMLElement>;
 }
@@ -41,6 +43,7 @@ export const BaseModal = ({
   closeOnEsc = true,
   fullScreenOnMobile = false,
   closeLabel = "Close modal",
+  ariaLabel,
   returnFocusTo,
   fallbackFocusRef,
 }: BaseModalProps) => {
@@ -172,7 +175,8 @@ export const BaseModal = ({
       style={{ zIndex }}
       role="dialog"
       aria-modal="true"
-      aria-labelledby={title ? titleId : undefined}
+      aria-label={ariaLabel}
+      aria-labelledby={title && !ariaLabel ? titleId : undefined}
       tabIndex={returnFocusTo ? -1 : undefined}
     >
       {/* 背景遮罩 */}

@@ -7,6 +7,7 @@ import {
   formatPremiumUsd,
 } from "../../../utils/format";
 import { stageEnd, timeline } from "../timeline";
+import { DashboardFields } from "./DashboardFields";
 
 interface LifecycleProps {
   record: NameRecord;
@@ -18,27 +19,27 @@ export function LifecycleSection({ record, now, isLoading }: LifecycleProps) {
   const { t } = useTranslation();
   const end = stageEnd(record);
   return (
-    <section>
+    <section className="space-y-2">
       <h3>{t("dashboard.lifecycle")}</h3>
       {isLoading ? (
         <p>{t("common.loading")}</p>
       ) : record.status === "Unknown" ? (
         <p>{t("table.cell.unknown_status")}</p>
       ) : (
-        <dl className="space-y-1">
+        <DashboardFields>
           {timeline(record, now).map(({ key, time }) => (
             <div
               key={key}
-              className={`flex flex-wrap justify-between gap-x-2 ${key === "current_time" ? "text-cyan-700" : "text-gray-600"}`}
+              className={
+                key === "current_time" ? "text-link-hover" : "text-gray-600"
+              }
             >
               <dt>{t(`table.cell.${key}`)}</dt>
-              <dd className="font-mono text-xs leading-5">
-                {formatDate(time)}
-              </dd>
+              <dd className="font-mono">{formatDate(time)}</dd>
             </div>
           ))}
           {!!end && (
-            <div className="flex flex-wrap justify-between gap-x-2 font-semibold">
+            <div className="font-semibold">
               <dt>{t("dashboard.remaining")}</dt>
               <dd className="font-mono font-medium">
                 {end > now ? formatCountdown(end - now) : t("dashboard.ended")}
@@ -47,8 +48,8 @@ export function LifecycleSection({ record, now, isLoading }: LifecycleProps) {
           )}
           {!record.stale &&
             ["Available", "Released", "Premium"].includes(record.status) && (
-              <div className="flex flex-wrap justify-between gap-x-2">
-                <dt>{t("dashboard.registration")}</dt>
+              <div>
+                <dt className="text-gray-600">{t("dashboard.registration")}</dt>
                 <dd>
                   {record.registrationEligibility === "unknown"
                     ? t("common.unknown")
@@ -57,17 +58,17 @@ export function LifecycleSection({ record, now, isLoading }: LifecycleProps) {
               </div>
             )}
           {record.status === "Premium" && (
-            <div className="flex flex-wrap justify-between gap-x-2 text-purple-700">
+            <div className="text-purple-700">
               <dt>{t("table.cell.premium_amount")}</dt>
               <dd className="font-mono">
                 {formatPremiumUsd(estimatePremiumUsd(record.releaseTime, now))}
               </dd>
             </div>
           )}
-        </dl>
+        </DashboardFields>
       )}
       {!isLoading && record.status === "Premium" && (
-        <p className="mt-2 text-xs text-gray-600">
+        <p className="text-xs text-gray-600">
           {t("table.cell.premium_estimate")}
         </p>
       )}

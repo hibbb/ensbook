@@ -2,6 +2,7 @@ import { labelhash, namehash } from "viem/ens";
 import { isAddress, zeroAddress } from "viem";
 import type { NameRecord } from "../types/ensNames";
 import type { NameHistory } from "../services/graph/fetchNameRecords";
+import type { NameOwnership } from "../services/rpc/fetchNameRecords";
 import { MAINNET_CONTRACTS } from "../config/contracts";
 import { GRACE_PERIOD_DURATION } from "../config/constants";
 import { lifecycle } from "./lifecycle";
@@ -112,6 +113,32 @@ export function accountHoldings(
     if (record.status !== "Active" && record.status !== "Grace") return false;
     return !record.owner || record.owner.toLowerCase() === owner;
   });
+}
+
+export function previousNameOwnership(
+  record: NameRecord,
+  previous?: NameOwnership,
+): NameRecord["previousOwnership"] {
+  if (
+    !previous?.owner ||
+    previous.v1WrapperState === "unknown" ||
+    record.owner ||
+    record.stale ||
+    record.protocol !== "v1" ||
+    (record.status !== "Active" && record.status !== "Grace") ||
+    previous.label !== record.label ||
+    previous.status !== record.status ||
+    previous.expiryTime !== record.expiryTime ||
+    !record.blockNumber ||
+    BigInt(previous.blockNumber) >= BigInt(record.blockNumber)
+  ) {
+    return undefined;
+  }
+  return {
+    owner: previous.owner,
+    blockNumber: previous.blockNumber,
+    v1WrapperState: previous.v1WrapperState,
+  };
 }
 
 /** Compare chain snapshots by their block, independent of cache update times. */

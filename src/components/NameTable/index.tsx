@@ -138,10 +138,28 @@ const NameTableComponent = (props: NameTableProps) => {
       tabIndex={-1}
       className="rounded-xl border border-gray-100 relative flex flex-col"
     >
-      <div className="overflow-x-auto lg:overflow-visible rounded-t-xl">
+      <div className="overflow-x-auto xl:overflow-visible rounded-t-xl">
         <table
-          className={`min-w-full border-separate border-spacing-x-0 border-spacing-y-0.5 bg-background [&_td]:p-0 [&_th]:p-0 [&_td>div]:px-2 [&_td>div]:py-2 [&_th>div]:px-2 [&_th>div]:py-3 ${bottomRoundedClass}`}
+          className={`w-full min-w-[68rem] table-fixed border-separate border-spacing-x-0 border-spacing-y-0.5 bg-background [&_td]:p-0 [&_th]:p-0 [&_td>div]:px-2 [&_td>div]:py-2 [&_th>div]:px-2 [&_th>div]:py-3 ${bottomRoundedClass}`}
         >
+          <colgroup>
+            <col className="w-14" />
+            {/* Index */}
+            <col />
+            {/* Name takes the remaining space. */}
+            <col className="w-36" />
+            {/* Status */}
+            <col className="w-40" />
+            {/* Owner */}
+            <col className="w-40" />
+            {/* Market */}
+            <col className="w-28" />
+            {/* Actions */}
+            <col className="w-64" />
+            {/* Lookups */}
+            <col className="w-14" />
+            {/* Controls */}
+          </colgroup>
           <TableHeader
             sortConfig={props.sortConfig}
             onSort={props.onSort}
@@ -227,6 +245,25 @@ const NameTableComponent = (props: NameTableProps) => {
           now={now}
           isLoading={!!props.loadingLabels?.has(selectedRecord.label)}
           isOwnerLoading={!!props.ownerLoadingLabels?.has(selectedRecord.label)}
+          index={
+            (currentPage - 1) * pageSize +
+            visibleRecords.indexOf(selectedRecord)
+          }
+          showCollectionTags={props.showCollectionTags}
+          canViewPortfolio={!props.isOwnerColumnReadOnly}
+          onLevelChange={
+            props.onLevelChange &&
+            ((level) => props.onLevelChange?.(selectedRecord, level))
+          }
+          onDelete={props.onDelete}
+          onAddToHome={props.onAddToHome}
+          onReminder={
+            props.onReminder &&
+            ((record) => {
+              closeDashboard();
+              props.onReminder?.(record);
+            })
+          }
           onClose={closeDashboard}
           trigger={selection.trigger}
           fallbackFocusRef={tableRef}

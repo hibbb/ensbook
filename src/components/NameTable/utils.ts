@@ -15,8 +15,10 @@ export const processNameRecords = (
   const filtered = records.filter((r) => {
     // A. 所有者列表过滤 (现在是主要逻辑)
     if (filterConfig.ownerList.length > 0) {
-      if (!r.owner) return false;
-      if (!filterConfig.ownerList.includes(r.owner.toLowerCase())) return false;
+      // Keep provisional rows in place until the new block's owner is known.
+      const owner = r.owner ?? r.previousOwnership?.owner;
+      if (!owner || !filterConfig.ownerList.includes(owner.toLowerCase()))
+        return false;
     }
 
     // ... 后续逻辑保持不变 (status, action, memo, length, protocol, level)
@@ -86,7 +88,9 @@ export const processNameRecords = (
       case "registered":
         return r.registeredTime || 0;
       case "owner":
-        return r.ownerPrimaryName || r.owner || "";
+        return (
+          r.ownerPrimaryName || r.owner || r.previousOwnership?.owner || ""
+        );
       case "level":
         return r.level || 0;
       default:

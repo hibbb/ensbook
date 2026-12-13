@@ -125,8 +125,8 @@ export async function fetchNameRecordsRPC(
 
 export type NameOwnership = Pick<
   NameRecord,
-  "label" | "blockNumber" | "owner" | "wrapped" | "v1WrapperState"
->;
+  "label" | "owner" | "wrapped" | "v1WrapperState" | "status" | "expiryTime"
+> & { blockNumber: string };
 
 export async function fetchNameOwnersRPC(
   records: NameRecord[],
@@ -178,6 +178,8 @@ export async function fetchNameOwnersRPC(
         const ownership: NameOwnership = {
           label: record.label,
           blockNumber,
+          status: record.status,
+          expiryTime: record.expiryTime,
           owner: null,
           wrapped: false,
           v1WrapperState: "unknown",

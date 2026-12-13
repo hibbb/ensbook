@@ -27,6 +27,7 @@ import {
   retainFailedSnapshots,
   collectSnapshot,
   enrichHistory,
+  previousNameOwnership,
 } from "../utils/nameRecords";
 import type { NameRecord } from "../types/ensNames";
 import type { NameHistory } from "../services/graph/fetchNameRecords";
@@ -143,16 +144,31 @@ function useRecords(input: string[], scope: string[]) {
     retry: 1,
   });
 
-  const ownerMap = useMemo(() => {
-    const owners = new Map<string, NameOwnership>();
-    const snapshots = new Set(
-      [...cachedRecords.values(), ...(rpc.data || [])].map(
-        (record) => `${record.label}:${record.blockNumber}`,
-      ),
-    );
+  const records = useMemo(() => {
+    const records = new Map(cachedRecords);
+    rpc.data?.forEach((record) => records.set(record.label, record));
+    return records;
+  }, [cachedRecords, rpc.data]);
+
+  const { currentOwners, previousOwners } = useMemo(() => {
+    const currentOwners = new Map<string, NameOwnership>();
+    const previousOwners = new Map<string, NameOwnership>();
     const addOwner = (entry: NameOwnership) => {
-      const key = `${entry.label}:${entry.blockNumber}`;
-      if (snapshots.has(key)) owners.set(key, entry);
+      const record = records.get(entry.label);
+      if (record?.protocol !== "v1" || !record.blockNumber) return;
+      if (record.blockNumber === entry.blockNumber) {
+        currentOwners.set(entry.label, entry);
+        return;
+      }
+      const previous = previousOwners.get(entry.label);
+      const block = BigInt(entry.blockNumber);
+      // Consider the newest earlier result, including one that found no owner.
+      if (
+        block < BigInt(record.blockNumber) &&
+        (!previous || block >= BigInt(previous.blockNumber))
+      ) {
+        previousOwners.set(entry.label, entry);
+      }
     };
     const cached = queryClient.getQueriesData<NameOwnership[]>({
       queryKey: ["name-owners"],
@@ -161,8 +177,8 @@ function useRecords(input: string[], scope: string[]) {
       entries?.forEach(addOwner);
     }
     ownership.data?.forEach(addOwner);
-    return owners;
-  }, [queryClient, cachedRecords, rpc.data, ownership.data]);
+    return { currentOwners, previousOwners };
+  }, [queryClient, records, ownership.data]);
 
   // History may also recover an unwrapped V1 grace holder. Slow history must
   // not delay lifecycle, direct RPC ownership, or registration eligibility.
@@ -207,33 +223,40 @@ function useRecords(input: string[], scope: string[]) {
     () => getFullUserData().metadata,
   );
   const data = useMemo(() => {
-    const records = new Map(cachedRecords);
-    rpc.data?.forEach((record) => records.set(record.label, record));
     return labels.map((label) => {
       const base = records.get(label) || createNameRecord(label);
-      const owner =
-        base.protocol === "v1"
-          ? ownerMap.get(`${label}:${base.blockNumber}`)
-          : undefined;
+      const owner = currentOwners.get(label);
       const record = enrichHistory(
-        owner ? { ...base, ...owner } : base,
+        owner
+          ? {
+              ...base,
+              owner: owner.owner,
+              wrapped: owner.wrapped,
+              v1WrapperState: owner.v1WrapperState,
+            }
+          : base,
         history.data.get(label),
       );
       // Edits made while a request is in flight remain authoritative locally.
       return {
         ...record,
         stale: record.stale || rpc.isError,
+        previousOwnership:
+          !owner && ownership.isFetching && !rpc.isError
+            ? previousNameOwnership(record, previousOwners.get(label))
+            : undefined,
         level: metadata[label]?.level || 0,
         memo: metadata[label]?.memo || "",
       };
     });
   }, [
     labels,
-    rpc.data,
+    records,
     rpc.isError,
     history.data,
-    cachedRecords,
-    ownerMap,
+    currentOwners,
+    previousOwners,
+    ownership.isFetching,
     metadata,
   ]);
 
@@ -253,12 +276,11 @@ function useRecords(input: string[], scope: string[]) {
         ownerRecords
           .filter(
             (record) =>
-              ownership.isFetching &&
-              !ownerMap.has(`${record.label}:${record.blockNumber}`),
+              ownership.isFetching && !currentOwners.has(record.label),
           )
           .map((record) => record.label),
       ),
-    [ownerRecords, ownership.isFetching, ownerMap],
+    [ownerRecords, ownership.isFetching, currentOwners],
   );
 
   const nameStateFailed = rpc.isError || !!rpc.data?.some((r) => r.stale);

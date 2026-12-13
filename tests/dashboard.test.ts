@@ -90,7 +90,9 @@ it("renders custom V2 pointers with copy and explorer actions and distinguishes 
     set("standard");
     const standard = dashboard(record, {}, client);
     expect(standard).toContain(en.dashboard.contract_type.standard);
-    expect(standard).not.toContain(address);
+    expect(standard).toContain(`https://etherscan.io/address/${address}`);
+    expect(standard).toContain("0x1111...1111");
+    expect(standard).not.toContain("Block #");
   } finally {
     client.clear();
   }
@@ -115,6 +117,27 @@ it("renders the row snapshot, links and exact countdown without a query provider
     expect(zh.dashboard.sites).toHaveProperty(item.key);
   }
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it("includes row actions and the saved memo in the dashboard", () => {
+  const html = dashboard(
+    { ...active, memo: "Watch closely\nFollow the next renewal" },
+    { onReminder: vi.fn(), onDelete: vi.fn() },
+  );
+  expect(html).toContain("Watch closely\nFollow the next renewal");
+  expect(html).toContain("Edit Memo");
+  expect(html).toContain("https://app.ens.domains/renew/example.eth");
+  expect(html).toContain("Set Reminder");
+  expect(html).toContain("Delete example.eth");
+
+  const unregistered = dashboard(
+    { ...active, status: "Available", registrationEligibility: "eligible" },
+    { onAddToHome: vi.fn() },
+  );
+  expect(unregistered).toContain(
+    "https://app.ens.domains/register/example.eth",
+  );
+  expect(unregistered).toContain("Add example.eth to Home");
 });
 
 it.each(["wrapped", "unwrapped", "unknown"] as const)(

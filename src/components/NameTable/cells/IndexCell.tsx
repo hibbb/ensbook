@@ -16,38 +16,35 @@ const LEVEL_STYLES: Record<number, string> = {
   3: "bg-red-100 text-red-600 border border-red-200 shadow-sm",
 };
 
-export const IndexCell = ({
+export function LevelMarker({
   index,
   level = 0,
   onLevelChange,
-}: IndexCellProps) => {
+  inDashboard = false,
+}: IndexCellProps & { inDashboard?: boolean }) {
   const { t } = useTranslation();
-  const currentStyle = LEVEL_STYLES[level] || LEVEL_STYLES[0];
-
-  const handleClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (onLevelChange) {
-      // 保持循环逻辑：0 -> 1 -> 2 -> 3 -> 0
-      onLevelChange((level + 1) % 4);
-    }
-  };
-
-  return (
-    <div className="h-12 w-full flex items-center justify-center">
-      <Tooltip content={t("table.cell.index_tooltip")}>
-        <div
-          onClick={handleClick}
-          className={`
-            w-5 h-5 flex items-center justify-center rounded-full
-            text-xs font-sans cursor-pointer select-none
-            transition-all duration-100
-            hover:scale-110 active:scale-90
-            ${currentStyle}
-          `}
-        >
-          {index + 1}
-        </div>
-      </Tooltip>
-    </div>
+  const currentLevel = Object.hasOwn(LEVEL_STYLES, level) ? level : 0;
+  const hint = t("table.cell.index_tooltip");
+  const marker = (
+    <button
+      type="button"
+      disabled={!onLevelChange}
+      title={inDashboard ? hint : undefined}
+      aria-label={`${t(`table.filter.level_options.${currentLevel}`)}. ${hint}`}
+      onClick={(event) => {
+        event.stopPropagation();
+        onLevelChange?.((currentLevel + 1) % 4);
+      }}
+      className={`flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-sans select-none transition-all duration-100 enabled:hover:scale-110 enabled:active:scale-90 ${LEVEL_STYLES[currentLevel]}`}
+    >
+      {index + 1}
+    </button>
   );
-};
+  return inDashboard ? marker : <Tooltip content={hint}>{marker}</Tooltip>;
+}
+
+export const IndexCell = (props: IndexCellProps) => (
+  <div className="flex h-12 w-full items-center justify-center">
+    <LevelMarker {...props} />
+  </div>
+);

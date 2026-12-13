@@ -41,7 +41,10 @@ export function useOwnerPrimaryNames(addresses: string[]) {
 export function usePrimaryNames(records: NameRecord[] | undefined) {
   const addresses = useMemo(
     () =>
-      records?.flatMap((record) => (record.owner ? [record.owner] : [])) || [],
+      records?.flatMap((record) => {
+        const owner = record.owner ?? record.previousOwnership?.owner;
+        return owner ? [owner] : [];
+      }) || [],
     [records],
   );
   const primaryNames = useOwnerPrimaryNames(addresses);
@@ -53,6 +56,12 @@ export function usePrimaryNames(records: NameRecord[] | undefined) {
         ownerPrimaryName: record.owner
           ? primaryNames.get(record.owner.toLowerCase()) || undefined
           : undefined,
+        previousOwnership: record.previousOwnership && {
+          ...record.previousOwnership,
+          primaryName:
+            primaryNames.get(record.previousOwnership.owner.toLowerCase()) ||
+            undefined,
+        },
       })),
     [records, primaryNames],
   );

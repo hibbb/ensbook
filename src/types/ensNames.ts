@@ -35,6 +35,13 @@ export interface NameRecord {
   /** Current holder while active; confirmed holder at expiry during grace. */
   owner: string | null;
   ownerPrimaryName?: string;
+  /** UI fallback while the current V1 snapshot is awaiting ownership. */
+  previousOwnership?: {
+    owner: string;
+    blockNumber: string;
+    v1WrapperState: "wrapped" | "unwrapped";
+    primaryName?: string;
+  };
 
   registeredTime: number;
   expiryTime: number;

@@ -77,10 +77,11 @@ export const TableRow = ({
   }, []);
 
   // 🚀 将市场数据的获取下放到每一行
-  const { data: marketData, isLoading: isMarketLoading } = useMarketData(
-    record,
-    isVisible,
-  );
+  const {
+    data: marketData,
+    isLoading: isMarketLoading,
+    isPreviousAsset,
+  } = useMarketData(record, isVisible, true);
 
   return (
     <tr
@@ -92,7 +93,9 @@ export const TableRow = ({
         <IndexCell
           index={index}
           level={record.level || 0}
-          onLevelChange={(newLevel) => onLevelChange?.(record, newLevel)}
+          onLevelChange={
+            onLevelChange && ((newLevel) => onLevelChange(record, newLevel))
+          }
         />
       </td>
 
@@ -109,7 +112,8 @@ export const TableRow = ({
       </td>
 
       <td>
-        {isLoading || isOwnerLoading ? (
+        {isLoading ||
+        (isOwnerLoading && !record.previousOwnership && !record.owner) ? (
           loadingCell
         ) : (
           <OwnerCell record={record} disableLink={isOwnerColumnReadOnly} />
@@ -117,15 +121,12 @@ export const TableRow = ({
       </td>
 
       <td>
-        {isLoading || isOwnerLoading ? (
-          loadingCell
-        ) : (
-          <MarketCell
-            data={marketData || undefined}
-            isLoading={isMarketLoading && isVisible} // 只有可见时才显示 loading 动画
-            status={record.status}
-          />
-        )}
+        <MarketCell
+          data={marketData}
+          isLoading={isVisible && (isLoading || isMarketLoading)}
+          isPreviousAsset={isPreviousAsset}
+          status={record.status}
+        />
       </td>
 
       <td className="text-left">

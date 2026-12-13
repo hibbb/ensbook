@@ -16,6 +16,14 @@ interface OwnerCellProps {
 
 export const OwnerCell = ({ record, disableLink }: OwnerCellProps) => {
   const { t } = useTranslation();
+  const previous = record.previousOwnership;
+  const owner = record.owner ?? previous?.owner;
+  const primaryName = record.owner
+    ? record.ownerPrimaryName
+    : previous?.primaryName;
+  const isPrevious = record.stale || (!record.owner && !!previous);
+  const displayText = primaryName || truncateAddress(owner);
+  const previousMessage = t("table.cell.previous_owner");
 
   const handleCopy = async (
     e: React.MouseEvent,
@@ -28,10 +36,11 @@ export const OwnerCell = ({ record, disableLink }: OwnerCellProps) => {
   };
 
   const renderTooltipContent = () => {
-    if (!record.owner) return null;
+    if (!owner) return null;
 
     return (
       <div className="flex flex-col gap-2 min-w-[200px]">
+        {isPrevious && <p className="text-amber-300">{previousMessage}</p>}
         {/* 所有者地址 */}
         <div className="flex items-center justify-between gap-4">
           <div className="flex flex-col">
@@ -39,13 +48,11 @@ export const OwnerCell = ({ record, disableLink }: OwnerCellProps) => {
               {t("table.cell.owner_addr")}
             </span>
             <span className="font-mono font-light text-xs">
-              {truncateAddress(record.owner)}
+              {truncateAddress(owner)}
             </span>
           </div>
           <button
-            onClick={(e) =>
-              handleCopy(e, record.owner!, t("table.cell.owner_addr"))
-            }
+            onClick={(e) => handleCopy(e, owner, t("table.cell.owner_addr"))}
             className="text-gray-400 hover:text-white transition-colors p-1"
             title={t("table.cell.copy_addr")}
           >
@@ -54,23 +61,19 @@ export const OwnerCell = ({ record, disableLink }: OwnerCellProps) => {
         </div>
 
         {/* 主名称 (如果有) */}
-        {record.ownerPrimaryName && (
+        {primaryName && (
           <div className="flex items-center justify-between gap-4 border-t border-white/10 pt-2">
             <div className="flex flex-col">
               <span className="text-[10px] text-gray-400 uppercase tracking-wider font-sans font-semibold">
                 {t("table.cell.primary_name")}
               </span>
               <span className="font-sans font-medium text-xs">
-                {record.ownerPrimaryName}
+                {primaryName}
               </span>
             </div>
             <button
               onClick={(e) =>
-                handleCopy(
-                  e,
-                  record.ownerPrimaryName!,
-                  t("table.cell.primary_name"),
-                )
+                handleCopy(e, primaryName, t("table.cell.primary_name"))
               }
               className="text-gray-400 hover:text-white transition-colors p-1"
               title={t("table.cell.copy_primary")}
@@ -98,30 +101,36 @@ export const OwnerCell = ({ record, disableLink }: OwnerCellProps) => {
     );
   };
 
-  // The on-chain owner address remains authoritative if its primary name changes.
-  const linkTarget = record.owner;
-  const displayText = record.ownerPrimaryName || truncateAddress(record.owner);
+  const ownerText = (
+    <>
+      {isPrevious && <span className="sr-only">{previousMessage}</span>}
+      <span className="truncate" title={displayText}>
+        {displayText}
+      </span>
+    </>
+  );
 
   return (
     <div className="h-12 flex items-center">
-      {record.owner ? (
-        <div className="flex items-center gap-1.5 text-sm">
+      {owner ? (
+        <div className="min-w-0 text-sm">
           <Tooltip content={renderTooltipContent()}>
             {/* 条件渲染：如果是 disableLink，则显示纯文本 */}
             {disableLink ? (
-              <span className="text-text-main/70 cursor-default">
-                {displayText}
+              <span className="flex items-center gap-1.5 text-text-main/70 cursor-default">
+                {ownerText}
               </span>
             ) : (
               <Link
-                to={`/account/${linkTarget}`}
+                to={`/account/${owner}`}
                 className={`
+                              flex items-center gap-1.5
                               transition-colors duration-200
                               hover:underline decoration-text-main/30 underline-offset-2
-                              ${record.ownerPrimaryName ? "text-text-main hover:text-text-main" : "text-text-main/50 hover:text-text-main/70"}
+                              ${primaryName ? "text-text-main hover:text-text-main" : "text-text-main/50 hover:text-text-main/70"}
                             `}
               >
-                {displayText}
+                {ownerText}
               </Link>
             )}
           </Tooltip>

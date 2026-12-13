@@ -9,6 +9,7 @@ import type { NameRecord } from "../../../types/ensNames";
 interface ControlCellProps {
   record: NameRecord;
   onDelete?: (record: NameRecord) => void;
+  inDashboard?: boolean;
   onAddToHome?: (record: NameRecord) => void;
 }
 
@@ -16,38 +17,44 @@ export const ControlCell = ({
   record,
   onDelete,
   onAddToHome,
+  inDashboard = false,
 }: ControlCellProps) => {
   const { t } = useTranslation();
 
-  return (
-    <div className="h-12 flex items-center justify-center">
-      {onDelete ? (
-        <Tooltip content={t("table.cell.delete_item", { label: record.label })}>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(record);
-            }}
-            className="transition-all duration-200 text-xs text-red-300 hover:text-red-500 active:scale-95"
-          >
-            <FontAwesomeIcon icon={faXmark} size="sm" />
-          </button>
-        </Tooltip>
-      ) : onAddToHome ? (
-        <Tooltip content={t("table.cell.add_to_home", { label: record.label })}>
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onAddToHome(record);
-            }}
-            className="transition-all duration-200 text-xs text-link hover:text-link-hover active:scale-95"
-          >
-            <FontAwesomeIcon icon={faPlus} size="sm" />
-          </button>
-        </Tooltip>
-      ) : (
-        <span className="text-gray-200 text-xs">—</span>
-      )}
+  const action = onDelete ?? onAddToHome;
+  if (!action) {
+    return (
+      <div className="flex h-12 items-center justify-center">
+        <span className="text-xs text-gray-200">—</span>
+      </div>
+    );
+  }
+  const label = t(
+    onDelete ? "table.cell.delete_item" : "table.cell.add_to_home",
+    { label: record.label },
+  );
+  const color = onDelete
+    ? "text-red-300 hover:text-red-500"
+    : "text-link hover:text-link-hover";
+  const button = (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        action(record);
+      }}
+      className={`inline-flex items-center gap-1 text-xs transition-all duration-200 active:scale-95 ${color}`}
+    >
+      <FontAwesomeIcon icon={onDelete ? faXmark : faPlus} size="sm" />
+      {inDashboard && label}
+    </button>
+  );
+  return inDashboard ? (
+    button
+  ) : (
+    <div className="flex h-12 items-center justify-center">
+      <Tooltip content={label}>{button}</Tooltip>
     </div>
   );
 };

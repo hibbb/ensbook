@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { NameRecord } from "../../../types/ensNames";
 import type { SimpleMarketData } from "../../../types/marketData";
 import { STATUS_COLOR_BG, STATUS_COLOR_TEXT } from "../../../config/constants";
-import { currentAsset, isRenewable } from "../../../utils/ens";
+import { currentAsset, ensActionUrl, isRenewable } from "../../../utils/ens";
 import { getAvailableLookups } from "../../../utils/lookupProvider";
 import { dashboardTarget } from "../../../hooks/useDashboardAddresses";
 import { BaseModal } from "../../ui/BaseModal";
@@ -13,11 +13,22 @@ import { LifecycleSection } from "./LifecycleSection";
 import { MarketSection } from "./MarketSection";
 import { OwnershipSection } from "./OwnershipSection";
 
+import { MemoEditor } from "../../MemoEditor";
+import { ActionCell } from "../cells/ActionCell";
+import { ControlCell } from "../cells/ControlCell";
+import { LevelMarker } from "../cells/IndexCell";
+import { CollectionBadges } from "../cells/NameCell";
+import { CopyButton } from "./CopyValue";
+
 interface DashboardProps {
   record: NameRecord;
   now: number;
   isLoading: boolean;
   isOwnerLoading: boolean;
+  canViewPortfolio?: boolean;
+  onReminder?: (record: NameRecord) => void;
+  onDelete?: (record: NameRecord) => void;
+  onAddToHome?: (record: NameRecord) => void;
 }
 
 class DashboardBoundary extends Component<{
@@ -42,16 +53,16 @@ class DashboardBoundary extends Component<{
 function Resources({ record }: { record: NameRecord }) {
   const { t } = useTranslation();
   return (
-    <section>
+    <section className="space-y-2">
       <h3>{t("dashboard.resources")}</h3>
-      <div className="grid grid-cols-2 gap-x-3 gap-y-1 [overflow-wrap:anywhere] md:grid-cols-4">
+      <div className="flex flex-col gap-1 [overflow-wrap:anywhere]">
         {getAvailableLookups(record).map((item) => (
           <a
             key={item.key}
             href={item.getLink(record)}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-11 items-center gap-2 rounded-md text-text-main hover:text-cyan-700 hover:underline"
+            className="flex min-h-11 items-center gap-2 rounded-md text-text-main hover:text-link-hover hover:underline"
           >
             <img
               src={item.icon}
@@ -77,36 +88,77 @@ export function DashboardContent({
   isLoading,
   isOwnerLoading,
   market,
+  canViewPortfolio,
+  onReminder,
+  onDelete,
+  onAddToHome,
 }: DashboardProps & { market: SimpleMarketData }) {
   const { t } = useTranslation();
   const showOwnership = !isLoading && isRenewable(record.status);
   const asset = showOwnership ? currentAsset(record) : null;
+  const hasAction = !isLoading && !!ensActionUrl(record);
   const target =
     showOwnership && !isOwnerLoading ? dashboardTarget(record, now) : null;
   return (
-    <div className="space-y-5 px-4 py-4 text-sm leading-5 sm:px-6 sm:py-5 [&_h3]:mb-2 [&_h3]:font-bold">
+    <div className="space-y-5 px-4 py-4 text-sm leading-5 sm:px-6 sm:py-5 [&_h3]:flex [&_h3]:min-h-7 [&_h3]:items-center [&_h3]:font-bold">
       {record.stale && (
         <p className="text-amber-800">{t("common.query_failed")}</p>
       )}
-      <div className="grid gap-5 sm:grid-cols-2 sm:gap-x-8 [&>section]:min-w-0">
-        <LifecycleSection record={record} now={now} isLoading={isLoading} />
-        {asset && (
-          <MarketSection
-            asset={asset}
-            now={now}
-            market={market}
-            grace={record.status === "Grace"}
-          />
-        )}
-      </div>
-      {showOwnership && (
-        <div className="grid gap-5 border-t border-gray-200 pt-4 sm:grid-cols-2 sm:gap-x-8 [&>section]:min-w-0">
-          <OwnershipSection record={record} isLoading={isOwnerLoading} />
-          {target && <ConfigurationSection target={target} />}
+      <div className="grid divide-y divide-table-border lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,0.85fr)] lg:divide-x lg:divide-y-0 [&>div>section+section]:border-t [&>div>section+section]:border-table-border [&>div>section+section]:pt-4">
+        <div className="min-w-0 space-y-4 pb-4 lg:pb-0 lg:pr-5">
+          {(showOwnership || isLoading) && (
+            <OwnershipSection
+              record={record}
+              isLoading={isLoading || isOwnerLoading}
+              canViewPortfolio={canViewPortfolio}
+            />
+          )}
+          <LifecycleSection record={record} now={now} isLoading={isLoading} />
+          <section>
+            <MemoEditor label={record.label} memo={record.memo || ""} inline />
+          </section>
+          {(hasAction || onDelete || onAddToHome) && (
+            <section className="space-y-2">
+              <h3>{t("table.header.action")}</h3>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                {hasAction && (
+                  <ActionCell
+                    record={record}
+                    now={now}
+                    onReminder={onReminder}
+                    inDashboard
+                  />
+                )}
+                {(onDelete || onAddToHome) && (
+                  <ControlCell
+                    record={record}
+                    onDelete={onDelete}
+                    onAddToHome={onAddToHome}
+                    inDashboard
+                  />
+                )}
+              </div>
+            </section>
+          )}
         </div>
-      )}
-      <div className="border-t border-gray-200 pt-4">
-        <Resources record={record} />
+        {(asset || target) && (
+          <div className="min-w-0 space-y-4 py-4 lg:px-5 lg:py-0">
+            {asset && (
+              <MarketSection
+                asset={asset}
+                now={now}
+                market={market}
+                grace={record.status === "Grace"}
+              />
+            )}
+            {target && <ConfigurationSection target={target} />}
+          </div>
+        )}
+        <div
+          className={`min-w-0 pt-4 lg:pt-0 lg:pl-5 ${asset || target ? "" : "lg:col-start-3"}`}
+        >
+          <Resources record={record} />
+        </div>
       </div>
     </div>
   );
@@ -122,11 +174,17 @@ export function NameDashboard({
   trigger,
   fallbackFocusRef,
   onClose,
+  index,
+  showCollectionTags = true,
+  onLevelChange,
   ...props
 }: DashboardProps & {
   trigger: HTMLButtonElement;
   fallbackFocusRef: RefObject<HTMLElement>;
   onClose: () => void;
+  index: number;
+  showCollectionTags?: boolean;
+  onLevelChange?: (newLevel: number) => void;
 }) {
   const { t } = useTranslation();
   const { record, isLoading } = props;
@@ -137,16 +195,35 @@ export function NameDashboard({
       returnFocusTo={trigger}
       fallbackFocusRef={fallbackFocusRef}
       fullScreenOnMobile
-      maxWidth="max-w-4xl"
+      maxWidth="max-w-6xl"
       zIndex={10000}
       closeLabel={t("dashboard.close")}
+      ariaLabel={t("dashboard.title", { name: `${record.label}.eth` })}
       title={
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 className="text-lg font-bold [overflow-wrap:anywhere]">
-            {record.label}.eth
-          </h2>
+          <div className="flex min-w-0 items-center gap-2">
+            <LevelMarker
+              index={index}
+              level={record.level}
+              onLevelChange={onLevelChange}
+              inDashboard
+            />
+            <h2 className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">
+              {record.label}
+              <span className="font-normal text-gray-400">.eth</span>
+            </h2>
+            <CopyButton
+              value={`${record.label}.eth`}
+              label={t("table.header.name")}
+            />
+          </div>
+          {showCollectionTags && (
+            <CollectionBadges label={record.label} inDashboard />
+          )}
           {!isLoading && record.protocol !== "unknown" && (
-            <span className="text-xs text-gray-600">
+            <span
+              className={`text-xs ${record.protocol === "v2" ? "font-semibold text-link" : "text-gray-500"}`}
+            >
               ENS {record.protocol.toUpperCase()}
             </span>
           )}

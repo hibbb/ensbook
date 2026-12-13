@@ -24,21 +24,20 @@ export function RecentSales({ asset }: { asset: Asset }) {
     }),
   );
   return (
-    <div
-      className="mt-3 border-t border-gray-200 pt-2"
-      aria-busy={query.isFetching}
-    >
-      <h4 className="font-semibold">{t("dashboard.recent_sales")}</h4>
+    <div className="space-y-0.5" aria-busy={query.isFetching}>
+      <h4 className="flex min-h-7 items-center font-semibold">
+        {t("dashboard.recent_sales")}
+      </h4>
       {query.isPending && (
         <p>{t(query.isPaused ? "dashboard.paused" : "common.loading")}</p>
       )}
       {query.data && (
         <>
-          <ul className="mt-1 space-y-1">
+          <ul className="space-y-0.5">
             {query.data.sales.map(({ transaction, amount, currency, time }) => (
               <li
                 key={transaction}
-                className="flex flex-wrap justify-between gap-x-2"
+                className="flex min-h-7 flex-wrap items-center justify-between gap-x-3"
               >
                 <span className="text-xs text-gray-600">
                   {formatDate(time)}
@@ -48,7 +47,7 @@ export function RecentSales({ asset }: { asset: Asset }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   title={t("dashboard.view_sale")}
-                  className="break-all font-mono text-xs text-cyan-700 hover:underline"
+                  className="break-all font-mono text-xs text-link-hover hover:underline"
                 >
                   {amount} <span className="whitespace-nowrap">{currency}</span>
                 </a>
@@ -72,7 +71,7 @@ export function RecentSales({ asset }: { asset: Asset }) {
           {t(query.data ? "dashboard.sales_stale" : "dashboard.sales_failed")}
           <button
             type="button"
-            className="min-h-8 text-cyan-700 underline"
+            className="min-h-8 text-link-hover underline"
             disabled={query.isFetching || query.isPaused}
             onClick={() => void query.refetch()}
           >

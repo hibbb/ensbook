@@ -2,6 +2,7 @@
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+  faClock,
   faTag,
   faTriangleExclamation,
 } from "@fortawesome/free-solid-svg-icons";
@@ -15,6 +16,7 @@ import type { NameRecord } from "../../../types/ensNames";
 interface MarketCellProps {
   data?: SimpleMarketData;
   isLoading: boolean;
+  isPreviousAsset?: boolean;
   status?: NameRecord["status"];
 }
 
@@ -24,7 +26,12 @@ const getCurrencySymbol = (currency: string) => {
   return "$";
 };
 
-export const MarketCell = ({ data, isLoading, status }: MarketCellProps) => {
+export const MarketCell = ({
+  data,
+  isLoading,
+  isPreviousAsset,
+  status,
+}: MarketCellProps) => {
   const { t } = useTranslation();
 
   // 1. Loading 骨架屏
@@ -60,6 +67,9 @@ export const MarketCell = ({ data, isLoading, status }: MarketCellProps) => {
   // 3. Tooltip 内容
   const renderTooltip = () => (
     <div className="flex flex-col gap-2 min-w-[180px] p-1">
+      {isPreviousAsset && (
+        <p className="text-xs text-amber-300">{t("market.previous_asset")}</p>
+      )}
       {/* Listing Detail */}
       {data.listing ? (
         <div className="flex justify-between items-center text-xs">
@@ -141,18 +151,28 @@ export const MarketCell = ({ data, isLoading, status }: MarketCellProps) => {
           href={data.listing?.url || data.offer?.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-3 group cursor-pointer"
+          className="flex min-w-0 items-center gap-2 group cursor-pointer"
           onClick={(e) => {
             if (!data.listing?.url && !data.offer?.url) e.preventDefault();
           }}
         >
+          {isPreviousAsset && (
+            <>
+              <FontAwesomeIcon
+                icon={faClock}
+                className="shrink-0 text-xs text-amber-700"
+                aria-hidden="true"
+              />
+              <span className="sr-only">{t("market.previous_asset")}</span>
+            </>
+          )}
           {/* A. Listing Price */}
           {data.listing ? (
-            <div className="flex items-center gap-1 text-xs text-text-main group-hover:text-link transition-colors">
+            <div className="flex min-w-0 items-center gap-1 text-xs text-text-main group-hover:text-link transition-colors">
               <span className="font-sans leading-none">
                 {getCurrencySymbol(data.listing.currency)}
               </span>
-              <span className="font-mono font-light">
+              <span className="truncate font-mono font-light">
                 {displayNumber(data.listing.amount)}
               </span>
             </div>
@@ -160,11 +180,11 @@ export const MarketCell = ({ data, isLoading, status }: MarketCellProps) => {
 
           {/* B. Offer Price */}
           {data.offer && (
-            <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-purple-50 text-purple-600 text-xs group-hover:bg-purple-100 transition-colors">
+            <div className="flex min-w-0 items-center gap-1 px-1.5 py-0.5 rounded-lg bg-purple-50 text-purple-600 text-xs group-hover:bg-purple-100 transition-colors">
               <span className="font-sans leading-none">
                 {getCurrencySymbol(data.offer.currency)}
               </span>
-              <span className="font-mono font-light">
+              <span className="truncate font-mono font-light">
                 {displayNumber(data.offer.amount)}
               </span>
             </div>

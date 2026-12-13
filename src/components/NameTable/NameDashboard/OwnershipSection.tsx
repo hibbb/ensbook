@@ -1,17 +1,21 @@
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { NameRecord } from "../../../types/ensNames";
-import { CopyValue } from "./CopyValue";
+import { AddressValue, CopyButton } from "./CopyValue";
+import { DashboardFields } from "./DashboardFields";
 
 export function OwnershipSection({
   record,
   isLoading,
+  canViewPortfolio,
 }: {
   record: NameRecord;
   isLoading: boolean;
+  canViewPortfolio?: boolean;
 }) {
   const { t } = useTranslation();
   return (
-    <section>
+    <section className="space-y-2">
       <h3>
         {t(
           record.status === "Grace"
@@ -22,9 +26,9 @@ export function OwnershipSection({
       {isLoading ? (
         <p>{t("common.loading")}</p>
       ) : (
-        <dl className="space-y-1">
+        <DashboardFields>
           {record.protocol === "v1" && (
-            <div className="flex justify-between gap-2">
+            <div>
               <dt className="text-gray-600">{t("dashboard.wrapping")}</dt>
               <dd>
                 {record.v1WrapperState === "unknown"
@@ -37,10 +41,24 @@ export function OwnershipSection({
             <div>
               <dt className="text-gray-600">{t("table.cell.primary_name")}</dt>
               <dd>
-                <CopyValue
-                  value={record.ownerPrimaryName}
-                  label={t("table.cell.primary_name")}
-                />
+                <span className="inline-flex max-w-full items-center gap-1.5 align-middle">
+                  {canViewPortfolio ? (
+                    <Link
+                      to={`/account/${record.owner}`}
+                      className="min-w-0 font-medium text-text-main [overflow-wrap:anywhere] hover:underline"
+                    >
+                      {record.ownerPrimaryName}
+                    </Link>
+                  ) : (
+                    <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
+                      {record.ownerPrimaryName}
+                    </span>
+                  )}
+                  <CopyButton
+                    value={record.ownerPrimaryName}
+                    label={t("table.cell.primary_name")}
+                  />
+                </span>
               </dd>
             </div>
           )}
@@ -48,7 +66,7 @@ export function OwnershipSection({
             <dt className="text-gray-600">{t("table.cell.owner_addr")}</dt>
             <dd>
               {record.owner ? (
-                <CopyValue
+                <AddressValue
                   value={record.owner}
                   label={t("table.cell.owner_addr")}
                 />
@@ -57,7 +75,20 @@ export function OwnershipSection({
               )}
             </dd>
           </div>
-        </dl>
+          {canViewPortfolio && record.owner && !record.ownerPrimaryName && (
+            <div>
+              <dt className="sr-only">{t("table.header.owner")}</dt>
+              <dd className="col-span-full">
+                <Link
+                  to={`/account/${record.owner}`}
+                  className="text-xs text-text-main hover:underline"
+                >
+                  {t("dashboard.owner_portfolio")}
+                </Link>
+              </dd>
+            </div>
+          )}
+        </DashboardFields>
       )}
     </section>
   );
