@@ -93,3 +93,15 @@ export const displayNumber = (n: number) => {
 
   return suffix ? `${result}${suffix}` : result;
 };
+
+export function formatCountdown(seconds: number) {
+  const days = Math.floor(seconds / 86400);
+  const clock = [
+    Math.floor(seconds / 3600) % 24,
+    Math.floor(seconds / 60) % 60,
+    seconds % 60,
+  ]
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+  return days ? `${days}d ${clock}` : clock;
+}

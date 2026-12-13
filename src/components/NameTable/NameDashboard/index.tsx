@@ -80,6 +80,7 @@ function DashboardContent({
 }: DashboardProps) {
   const { t } = useTranslation();
   const showOwnership = !isLoading && isRenewable(record.status);
+  const asset = showOwnership ? currentAsset(record) : null;
   const target =
     showOwnership && !isOwnerLoading ? dashboardTarget(record, now) : null;
   const version =
@@ -112,8 +113,10 @@ function DashboardContent({
         <LifecycleSection record={record} now={now} isLoading={isLoading} />
         {showOwnership && (
           <>
-            {currentAsset(record) && (
+            {asset && (
               <MarketSection
+                asset={asset}
+                now={now}
                 market={market}
                 grace={record.status === "Grace"}
               />

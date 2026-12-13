@@ -1,6 +1,6 @@
 // src/services/market/opensea.ts
 
-import { formatUnits } from "viem";
+import { formatUnits, isAddress, zeroAddress } from "viem";
 import {
   OPENSEA_API_BASE_URL,
   OPENSEA_API_KEY,
@@ -8,10 +8,11 @@ import {
 } from "../../config/env";
 import { currentAsset } from "../../utils/ens";
 import type { NameRecord } from "../../types/ensNames";
-import type { SimpleMarketData } from "../../types/marketData";
+import type { MarketQuote, MarketSale } from "../../types/marketData";
+import { timestamp } from "../../utils/lifecycle";
 
 export type MarketSide = "listings" | "offers";
-export type MarketQuote = NonNullable<SimpleMarketData["listing"]>;
+type MarketAsset = NonNullable<ReturnType<typeof currentAsset>>;
 
 export class MarketRequestError extends Error {
   constructor(
@@ -38,7 +39,8 @@ const getHeaders = () => {
 // 1. 全局限流器 (Rate Limiter)
 // ==========================================
 export class RateLimiter {
-  private queue: (() => void)[] = [];
+  private queue: { run: () => void; asset?: string }[] = [];
+  private preferredAssets = new Map<string, number>();
   private isProcessing = false;
   // Conservative client-side request budget.
   private readonly MAX_RPS = 4;
@@ -65,7 +67,21 @@ export class RateLimiter {
     this.rateLimitCount = 0;
   }
 
-  async enqueue<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+  preferAsset(asset: MarketAsset) {
+    const key = marketAssetKey(asset);
+    this.preferredAssets.set(key, (this.preferredAssets.get(key) ?? 0) + 1);
+    return () => {
+      const count = this.preferredAssets.get(key) ?? 0;
+      if (count <= 1) this.preferredAssets.delete(key);
+      else this.preferredAssets.set(key, count - 1);
+    };
+  }
+
+  async enqueue<T>(
+    fn: () => Promise<T>,
+    signal?: AbortSignal,
+    asset?: MarketAsset,
+  ): Promise<T> {
     signal?.throwIfAborted();
     return new Promise((resolve, reject) => {
       const onAbort = () => {
@@ -76,7 +92,7 @@ export class RateLimiter {
           if (this.queue.length === 0) this.wakeUp?.();
         }
       };
-      const task = () => {
+      const run = () => {
         signal?.removeEventListener("abort", onAbort);
         if (signal?.aborted) {
           reject(signal.reason);
@@ -85,6 +101,7 @@ export class RateLimiter {
         Promise.resolve().then(fn).then(resolve, reject);
       };
       signal?.addEventListener("abort", onAbort, { once: true });
+      const task = { run, asset: asset && marketAssetKey(asset) };
       this.queue.push(task);
       this.processQueue();
     });
@@ -120,10 +137,13 @@ export class RateLimiter {
         continue;
       }
 
-      const task = this.queue.shift();
+      const preferred = this.queue.findIndex(
+        ({ asset }) => asset && this.preferredAssets.has(asset),
+      );
+      const [task] = this.queue.splice(Math.max(0, preferred), 1);
       if (task) {
         this.requestTimes.push(Date.now());
-        task(); // 异步执行，不阻塞队列
+        task.run();
       }
     }
 
@@ -133,86 +153,40 @@ export class RateLimiter {
 
 export const openSeaRateLimiter = new RateLimiter();
 
-// ==========================================
-// 2. 单体查询逻辑
-// ==========================================
-async function fetchBestPrice(
-  asset: NonNullable<ReturnType<typeof currentAsset>>,
-  side: MarketSide,
-  signal?: AbortSignal,
-): Promise<MarketQuote | null> {
-  const { tokenId, contract } = asset;
-  const url = `${OPENSEA_API_BASE_URL}/${side}/collection/ens/nfts/${tokenId}/best?contract_address=${encodeURIComponent(contract)}`;
+function marketAssetKey(asset: MarketAsset) {
+  return `${asset.contract.toLowerCase()}:${asset.tokenId}`;
+}
 
+async function requestOpenSea(
+  path: string,
+  signal?: AbortSignal,
+  emptyOn404 = false,
+) {
   try {
     signal?.throwIfAborted();
-    const res = await fetch(url, {
+    const timeout = AbortSignal.timeout(8000);
+    const res = await fetch(`${OPENSEA_API_BASE_URL}/${path}`, {
       headers: getHeaders(),
-      signal: signal
-        ? AbortSignal.any([signal, AbortSignal.timeout(8000)])
-        : AbortSignal.timeout(8000),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
-
     if (res.status === 429) {
-      const retryAt = openSeaRateLimiter.backoff(
-        res.headers.get("Retry-After"),
+      throw new MarketRequestError(
+        "OpenSea rate limit reached",
+        openSeaRateLimiter.backoff(res.headers.get("Retry-After")),
       );
-      throw new MarketRequestError("OpenSea rate limit reached", retryAt);
     }
-    if (res.status === 404) {
+    if (res.status === 404 && emptyOn404) {
       openSeaRateLimiter.resetBackoff();
       return null;
     }
     if (!res.ok) throw new MarketRequestError(`OpenSea HTTP ${res.status}`);
     openSeaRateLimiter.resetBackoff();
-
-    const data = await res.json();
-    if (
-      data.asset &&
-      (typeof data.asset.contract !== "string" ||
-        data.asset.contract.toLowerCase() !== contract.toLowerCase() ||
-        data.asset.identifier !== tokenId)
-    ) {
-      throw new MarketRequestError(
-        "OpenSea asset does not match the current token",
-      );
+    const result = await res.json();
+    signal?.throwIfAborted();
+    if (!result || typeof result !== "object" || Array.isArray(result)) {
+      throw new MarketRequestError("Invalid OpenSea response");
     }
-    if (
-      data.criteria?.contract?.address &&
-      data.criteria.contract.address.toLowerCase() !== contract.toLowerCase()
-    ) {
-      throw new MarketRequestError(
-        "OpenSea criteria contract does not match the current token",
-      );
-    }
-    const priceObj =
-      data?.price_per_item ?? data?.price?.current ?? data?.price;
-
-    if (!priceObj || !priceObj.value)
-      throw new MarketRequestError("Invalid OpenSea price");
-
-    const currency = priceObj.currency;
-
-    if (
-      typeof currency !== "string" ||
-      !ALLOWED_CURRENCIES.includes(currency.toUpperCase())
-    ) {
-      throw new MarketRequestError("Unsupported OpenSea currency");
-    }
-
-    const decimals = priceObj.decimals;
-    if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36)
-      throw new MarketRequestError("Invalid OpenSea decimals");
-    const value = priceObj.value;
-    const amount = parseFloat(formatUnits(BigInt(value), decimals));
-
-    if (!Number.isFinite(amount) || amount <= 0)
-      throw new MarketRequestError("Invalid OpenSea amount");
-    return {
-      amount,
-      currency: currency.toUpperCase(),
-      url: `${OPENSEA_WEB_BASE_URL}/assets/ethereum/${contract}/${tokenId}`,
-    };
+    return result;
   } catch (error) {
     signal?.throwIfAborted();
     if (error instanceof MarketRequestError) throw error;
@@ -220,9 +194,123 @@ async function fetchBestPrice(
   }
 }
 
-// ==========================================
-// 3. 暴露给 Hook 的单条记录获取函数
-// ==========================================
+function matchesAsset(
+  data: { contract?: unknown; identifier?: unknown },
+  { contract, tokenId }: MarketAsset,
+) {
+  return (
+    typeof data.contract === "string" &&
+    data.contract.toLowerCase() === contract.toLowerCase() &&
+    data.identifier === tokenId
+  );
+}
+
+function priceAmount(value: unknown, decimals: unknown) {
+  // OpenSea sends integer amounts as strings. Accept legacy safe integers too.
+  const integer =
+    typeof value === "number" && Number.isSafeInteger(value)
+      ? String(value)
+      : value;
+  if (
+    typeof integer !== "string" ||
+    !/^\d{1,78}$/.test(integer) ||
+    typeof decimals !== "number" ||
+    !Number.isInteger(decimals) ||
+    decimals < 0 ||
+    decimals > 36
+  )
+    return null;
+  const units = BigInt(integer);
+  return units > 0n ? formatUnits(units, decimals) : null;
+}
+
+function offerScope(
+  asset: unknown,
+  criteria:
+    | {
+        collection?: { slug?: unknown };
+        traits?: unknown;
+        numeric_traits?: unknown;
+        trait?: unknown;
+        encoded_token_ids?: unknown;
+      }
+    | null
+    | undefined,
+): MarketQuote["scope"] {
+  if (
+    criteria &&
+    ((Array.isArray(criteria.traits) && criteria.traits.length) ||
+      (Array.isArray(criteria.numeric_traits) &&
+        criteria.numeric_traits.length) ||
+      (criteria.trait && typeof criteria.trait === "object"))
+  )
+    return "trait";
+  if (
+    criteria?.collection?.slug === "ens" &&
+    criteria.encoded_token_ids == null
+  )
+    return "collection";
+  if (asset && !criteria) return "item";
+}
+
+async function fetchBestPrice(
+  asset: MarketAsset,
+  side: MarketSide,
+  signal?: AbortSignal,
+): Promise<MarketQuote | null> {
+  const { tokenId, contract } = asset;
+  const data = await requestOpenSea(
+    `${side}/collection/ens/nfts/${tokenId}/best?contract_address=${encodeURIComponent(contract)}`,
+    signal,
+    true,
+  );
+  if (data === null) return null;
+  if (
+    (data.asset && !matchesAsset(data.asset, asset)) ||
+    (data.chain != null && data.chain !== "ethereum")
+  ) {
+    throw new MarketRequestError(
+      "OpenSea asset does not match the current token",
+    );
+  }
+  const criteriaContract = data.criteria?.contract?.address;
+  if (
+    criteriaContract != null &&
+    (typeof criteriaContract !== "string" ||
+      criteriaContract.toLowerCase() !== contract.toLowerCase())
+  ) {
+    throw new MarketRequestError(
+      "OpenSea criteria contract does not match the current token",
+    );
+  }
+  const price = data.price_per_item ?? data.price?.current ?? data.price;
+  const currency =
+    typeof price?.currency === "string" ? price.currency.toUpperCase() : "";
+  if (!ALLOWED_CURRENCIES.includes(currency))
+    throw new MarketRequestError("Unsupported OpenSea currency");
+  const exactAmount = priceAmount(price.value, price.decimals);
+  if (exactAmount === null)
+    throw new MarketRequestError("Invalid OpenSea amount");
+  const params = data.protocol_data?.parameters;
+  const maker =
+    isAddress(params?.offerer) && params.offerer !== zeroAddress
+      ? params.offerer
+      : undefined;
+  const createdAt = timestamp(data.order_created_at) || undefined;
+  const expiresAt = timestamp(params?.endTime) || undefined;
+  return {
+    amount: Number(exactAmount),
+    exactAmount,
+    currency,
+    url: `${OPENSEA_WEB_BASE_URL}/assets/ethereum/${contract}/${tokenId}`,
+    maker,
+    createdAt,
+    expiresAt,
+    scope:
+      side === "offers" ? offerScope(data.asset, data.criteria) : undefined,
+  };
+}
+
 export async function fetchMarketPrice(
   record: NameRecord,
   side: MarketSide,
@@ -231,10 +319,64 @@ export async function fetchMarketPrice(
   signal?.throwIfAborted();
   const asset = currentAsset(record);
   if (!OPENSEA_API_KEY || !asset) return null;
-  const price = await openSeaRateLimiter.enqueue(
+  return openSeaRateLimiter.enqueue(
     () => fetchBestPrice(asset, side, signal),
     signal,
+    asset,
   );
-  signal?.throwIfAborted();
-  return price;
+}
+
+export async function fetchRecentSales(
+  asset: MarketAsset,
+  signal: AbortSignal,
+) {
+  return openSeaRateLimiter.enqueue(
+    async () => {
+      const { contract, tokenId } = asset;
+      const data = await requestOpenSea(
+        `events/chain/ethereum/contract/${contract}/nfts/${tokenId}?event_type=sale&limit=3`,
+        signal,
+      );
+      if (!Array.isArray(data?.asset_events))
+        throw new MarketRequestError("Invalid OpenSea sale history");
+
+      const sales = new Map<string, MarketSale>();
+      let partial = false;
+      for (const event of data.asset_events) {
+        const time = timestamp(event?.event_timestamp);
+        const transaction = event?.transaction;
+        const amount = priceAmount(
+          event?.payment?.quantity,
+          event?.payment?.decimals,
+        );
+        const currency = event?.payment?.symbol;
+        if (
+          event?.event_type !== "sale" ||
+          event.chain !== "ethereum" ||
+          !event.nft ||
+          !matchesAsset(event.nft, asset) ||
+          event.quantity !== 1 ||
+          typeof transaction !== "string" ||
+          !/^0x[a-fA-F0-9]{64}$/.test(transaction) ||
+          !time ||
+          amount === null ||
+          typeof currency !== "string" ||
+          !/^[A-Za-z0-9]{1,16}$/.test(currency)
+        ) {
+          partial = true;
+          continue;
+        }
+        const hash = transaction.toLowerCase() as MarketSale["transaction"];
+        sales.set(hash, { transaction: hash, time, amount, currency });
+      }
+      return {
+        sales: Array.from(sales.values())
+          .sort((a, b) => b.time - a.time)
+          .slice(0, 3),
+        partial,
+      };
+    },
+    signal,
+    asset,
+  );
 }

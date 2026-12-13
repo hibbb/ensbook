@@ -83,7 +83,7 @@ export const TableRow = ({
   // 🚀 将市场数据的获取下放到每一行
   const { data: marketData, isLoading: isMarketLoading } = useMarketData(
     record,
-    isVisible,
+    isVisible || expanded,
   );
 
   const row = (

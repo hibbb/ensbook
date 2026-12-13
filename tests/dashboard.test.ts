@@ -158,7 +158,7 @@ it("keeps loading, missing, failed and outdated orders distinct", () => {
     },
   });
   expect(failed).toContain("Listing unavailable");
-  expect(failed).toContain("1.234567 WETH");
+  expect(failed).toContain('1.234567 <span class="whitespace-nowrap">WETH');
   expect(failed).toContain(en.dashboard.outdated);
   expect(dashboard({ ...active, stale: true })).not.toContain("Lowest listing");
 });

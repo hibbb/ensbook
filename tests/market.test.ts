@@ -345,3 +345,161 @@ it("clears the wait timer after the last cancellation and keeps the cooldown for
   await vi.advanceTimersByTimeAsync(1);
   expect(await later).toBe(2);
 });
+
+it("prioritizes the opened asset within the shared request budget and releases priority on close", async () => {
+  vi.useFakeTimers();
+  const limiter = new RateLimiter();
+  await Promise.all(
+    Array.from({ length: 4 }, () => limiter.enqueue(async () => null)),
+  );
+  const asset = {
+    contract: MAINNET_CONTRACTS.ENS_V2_ETH_REGISTRY,
+    tokenId: "123",
+  };
+  const order: string[] = [];
+  const background = limiter.enqueue(async () => order.push("background"));
+  const preferred = limiter.enqueue(
+    async () => order.push("dashboard"),
+    undefined,
+    asset,
+  );
+  const close = limiter.preferAsset(asset);
+  await vi.advanceTimersByTimeAsync(999);
+  expect(order).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1);
+  await Promise.all([background, preferred]);
+  expect(order).toEqual(["dashboard", "background"]);
+  close();
+  const a = limiter.enqueue(async () => order.push("first"));
+  const b = limiter.enqueue(async () => order.push("second"), undefined, asset);
+  await Promise.all([a, b]);
+  expect(order.slice(-2)).toEqual(["first", "second"]);
+});
+
+it("keeps exact per-item prices and verified order details in the shared quote", async () => {
+  vi.resetModules();
+  const { fetchMarketPrice } = await import("../src/services/market/opensea");
+  const contract = MAINNET_CONTRACTS.ENS_V2_ETH_REGISTRY;
+  const row = {
+    ...createNameRecord("alpha", "rpc"),
+    status: "Grace",
+    protocol: "v2",
+    v2State: "absent",
+    tokenId: "123",
+  } as const;
+  const maker = "0x1111111111111111111111111111111111111111";
+  const price = {
+    currency: "WETH",
+    decimals: 18,
+    value: "1000000000000000000",
+  };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        chain: "ethereum",
+        asset: { contract, identifier: "123" },
+        price,
+        price_per_item: { ...price, value: "100000000000000001" },
+        protocol_data: {
+          parameters: { offerer: maker, endTime: "1800000100" },
+        },
+        order_created_at: 1_800_000_000,
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        criteria: {
+          contract: { address: contract },
+          collection: { slug: "ens" },
+          traits: [{ type: "Length", value: "3" }],
+        },
+        price,
+        protocol_data: {
+          parameters: {
+            offerer: "bad address",
+            endTime: "18446744073709551615",
+          },
+        },
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ criteria: { collection: { slug: "ens" } }, price }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({
+        criteria: {
+          collection: { slug: "ens" },
+          encoded_token_ids: "restricted",
+        },
+        price,
+      }),
+    );
+  vi.stubGlobal("fetch", fetch);
+  expect(await fetchMarketPrice(row, "offers")).toMatchObject({
+    exactAmount: "0.100000000000000001",
+    currency: "WETH",
+    scope: "item",
+    maker,
+    createdAt: 1_800_000_000,
+    expiresAt: 1_800_000_100,
+  });
+  expect(await fetchMarketPrice(row, "offers")).toMatchObject({
+    scope: "trait",
+    maker: undefined,
+    expiresAt: undefined,
+  });
+  expect((await fetchMarketPrice(row, "offers"))?.scope).toBe("collection");
+  expect((await fetchMarketPrice(row, "offers"))?.scope).toBeUndefined();
+  expect(fetch).toHaveBeenCalledTimes(4);
+});
+
+it("limits history to verified sales of the current NFT and distinguishes an empty page from errors", async () => {
+  vi.resetModules();
+  const { fetchRecentSales } = await import("../src/services/market/opensea");
+  const asset = {
+    contract: MAINNET_CONTRACTS.ENS_V2_ETH_REGISTRY,
+    tokenId: "123",
+  };
+  const sale = (index: number, identifier = "123") => ({
+    event_type: "sale",
+    chain: "ethereum",
+    nft: { contract: asset.contract, identifier },
+    quantity: 1,
+    event_timestamp: 1_800_000_000 + index,
+    transaction: "0x" + String(index).padStart(64, "0"),
+    payment: { symbol: "WETH", quantity: "100000000000000001", decimals: 18 },
+  });
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        asset_events: [
+          sale(1),
+          sale(3),
+          sale(4, "124"),
+          sale(2),
+          sale(3),
+          sale(5),
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(Response.json({ asset_events: [] }))
+    .mockResolvedValueOnce(new Response("", { status: 404 }));
+  vi.stubGlobal("fetch", fetch);
+  const read = () => fetchRecentSales(asset, new AbortController().signal);
+  const data = await read();
+  expect(data.partial).toBe(true);
+  expect(data.sales.map((s) => s.time)).toEqual([
+    1_800_000_005, 1_800_000_003, 1_800_000_002,
+  ]);
+  expect(data.sales[0]).toMatchObject({
+    amount: "0.100000000000000001",
+    currency: "WETH",
+  });
+  expect(fetch.mock.calls[0][0]).toContain(
+    `/events/chain/ethereum/contract/${asset.contract}/nfts/123?event_type=sale&limit=3`,
+  );
+  expect(await read()).toEqual({ sales: [], partial: false });
+  await expect(read()).rejects.toThrow("404");
+});

@@ -1,0 +1,85 @@
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { ETHERSCAN_BASE_URL } from "../../../config/env";
+import { fetchRecentSales } from "../../../services/market/opensea";
+import { formatDate } from "../../../utils/format";
+
+type Asset = Parameters<typeof fetchRecentSales>[0];
+
+export function RecentSales({ asset }: { asset: Asset }) {
+  const { t } = useTranslation();
+  const query = useQuery(
+    queryOptions({
+      queryKey: [
+        "market-sales",
+        1,
+        asset.contract.toLowerCase(),
+        asset.tokenId,
+      ],
+      queryFn: ({ signal }) => fetchRecentSales(asset, signal),
+      staleTime: 300_000,
+      gcTime: 1_800_000,
+      retry: false,
+      refetchOnWindowFocus: false,
+    }),
+  );
+  return (
+    <div
+      className="mt-3 border-t border-gray-200 pt-2"
+      aria-busy={query.isFetching}
+    >
+      <h4 className="font-semibold">{t("dashboard.recent_sales")}</h4>
+      {query.isPending && (
+        <p>{t(query.isPaused ? "dashboard.paused" : "common.loading")}</p>
+      )}
+      {query.data && (
+        <>
+          <ul className="mt-1 space-y-1">
+            {query.data.sales.map(({ transaction, amount, currency, time }) => (
+              <li
+                key={transaction}
+                className="flex flex-wrap justify-between gap-x-2"
+              >
+                <span className="text-xs text-gray-600">
+                  {formatDate(time)}
+                </span>
+                <a
+                  href={`${ETHERSCAN_BASE_URL}/tx/${transaction}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={t("dashboard.view_sale")}
+                  className="break-all font-mono text-xs text-cyan-700 hover:underline"
+                >
+                  {amount} <span className="whitespace-nowrap">{currency}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+          {query.data.partial && (
+            <p className="text-xs text-amber-800">
+              {t("dashboard.partial_sales")}
+            </p>
+          )}
+          {query.data.sales.length === 0 &&
+            !query.data.partial &&
+            !query.isError && (
+              <p className="text-xs text-gray-600">{t("dashboard.no_sales")}</p>
+            )}
+        </>
+      )}
+      {query.isError && (
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-amber-800">
+          {t(query.data ? "dashboard.sales_stale" : "dashboard.sales_failed")}
+          <button
+            type="button"
+            className="min-h-8 text-cyan-700 underline"
+            disabled={query.isFetching || query.isPaused}
+            onClick={() => void query.refetch()}
+          >
+            {t("common.retry")}
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}

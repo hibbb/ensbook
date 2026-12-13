@@ -1,20 +1,12 @@
 import { useTranslation } from "react-i18next";
 import type { NameRecord } from "../../../types/ensNames";
 import { estimatePremiumUsd } from "../../../utils/ens";
-import { formatDate, formatPremiumUsd } from "../../../utils/format";
+import {
+  formatCountdown,
+  formatDate,
+  formatPremiumUsd,
+} from "../../../utils/format";
 import { stageEnd, timeline } from "../timeline";
-
-function countdown(seconds: number) {
-  const days = Math.floor(seconds / 86400);
-  const clock = [
-    Math.floor(seconds / 3600) % 24,
-    Math.floor(seconds / 60) % 60,
-    seconds % 60,
-  ]
-    .map((n) => String(n).padStart(2, "0"))
-    .join(":");
-  return days ? `${days}d ${clock}` : clock;
-}
 
 interface LifecycleProps {
   record: NameRecord;
@@ -49,7 +41,7 @@ export function LifecycleSection({ record, now, isLoading }: LifecycleProps) {
             <div className="flex flex-wrap justify-between gap-x-2 font-semibold">
               <dt>{t("dashboard.remaining")}</dt>
               <dd className="font-mono font-medium">
-                {end > now ? countdown(end - now) : t("dashboard.ended")}
+                {end > now ? formatCountdown(end - now) : t("dashboard.ended")}
               </dd>
             </div>
           )}
