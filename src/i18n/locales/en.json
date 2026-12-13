@@ -320,7 +320,7 @@
       "EtherScan": "On-chain NFT records",
       "Opensea": "Listings and offers",
       "Grails": "ENS marketplace",
-      "LinkETH": "Decentralized website",
+      "LinkETH": "Try opening the decentralized website",
       "DNSRelated": "Matching DNS registrations"
     }
   },
@@ -411,7 +411,7 @@
     "etherscan": "{{label}}.eth records on Etherscan",
     "opensea": "{{label}}.eth on OpenSea",
     "grails": "{{label}}.eth on Grails",
-    "limo": "{{label}}.eth.limo",
+    "limo": "Try opening {{label}}.eth.limo",
     "dns": "DNS registrations of {{label}}"
   },
   "pagination": {

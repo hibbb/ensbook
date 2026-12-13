@@ -117,6 +117,35 @@ it("renders the row snapshot, links and exact countdown without network requests
   expect(fetch).not.toHaveBeenCalled();
 });
 
+it.each([
+  ["Active", "v2", true, true, true],
+  ["Grace", "v1", true, true, true],
+  ["Grace", "v2", false, true, true],
+  ["Grace", "unknown", true, true, false],
+  ["Premium", "v2", false, false, false],
+  ["Released", "v1", false, false, false],
+  ["Available", "unknown", false, false, false],
+  ["Unknown", "unknown", true, true, false],
+] as const)(
+  "selects website links for %s %s",
+  (status, protocol, limo, web3bio, nft) => {
+    const record = {
+      ...active,
+      status,
+      protocol,
+      v1WrapperState: "unwrapped" as const,
+    };
+    const keys = getAvailableLookups(record).map(({ key }) => key);
+    expect(keys).toEqual(
+      expect.arrayContaining(["ENSApp", "ENSExplorer", "Grails", "DNSRelated"]),
+    );
+    expect(keys.includes("LinkETH")).toBe(limo);
+    expect(keys.includes("Web3bio")).toBe(web3bio);
+    expect(keys.includes("EtherScan")).toBe(nft);
+    expect(keys.includes("Opensea")).toBe(nft);
+  },
+);
+
 it("prefers verified primary names while keeping address links and address copy targets", () => {
   const client = new QueryClient();
   const record = { ...active, blockNumber: "25000000" };
@@ -255,7 +284,7 @@ it.each(["wrapped", "unwrapped", "unknown"] as const)(
     expect(html.includes("Renew required before trade")).toBe(
       v1WrapperState !== "unknown",
     );
-    expect(html).not.toContain("ETH.LIMO");
+    expect(html).toContain("ETH.LIMO");
   },
 );
 

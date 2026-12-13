@@ -320,7 +320,7 @@
       "EtherScan": "NFT 链上记录",
       "Opensea": "挂单与出价",
       "Grails": "ENS 名称市场",
-      "LinkETH": "去中心化网站",
+      "LinkETH": "尝试访问去中心化网站",
       "DNSRelated": "同名 DNS 域名注册情况"
     }
   },
@@ -411,7 +411,7 @@
     "etherscan": "在 Etherscan 查看 {{label}}.eth",
     "opensea": "在 OpenSea 查看 {{label}}.eth",
     "grails": "在 Grails 查看 {{label}}.eth",
-    "limo": "访问 {{label}}.eth.limo",
+    "limo": "尝试访问 {{label}}.eth.limo",
     "dns": "查看 {{label}} 的 DNS 注册情况"
   },
   "pagination": {

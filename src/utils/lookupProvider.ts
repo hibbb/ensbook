@@ -49,7 +49,7 @@ export const LOOKUP_LINKS: LookupItem[] = [
     name: "Web3.bio",
     getLabel: (r, t) => t("lookup.web3bio", { label: r.label }),
     icon: web3bioIcon,
-    shouldShow: (r) => ensUtils.isRenewable(r.status),
+    shouldShow: (r) => ensUtils.isRenewable(r.status) || r.status === "Unknown",
     getLink: (r) => `https://web3.bio/${r.label}.eth`,
   },
   {
@@ -83,7 +83,7 @@ export const LOOKUP_LINKS: LookupItem[] = [
     name: "Grails",
     getLabel: (r, t) => t("lookup.grails", { label: r.label }),
     icon: grailsIcon,
-    shouldShow: (r) => !ensUtils.isAvailable(r.status),
+    shouldShow: () => true,
     getLink: (r) => `https://grails.app/${r.label}.eth`,
   },
   {
@@ -91,7 +91,10 @@ export const LOOKUP_LINKS: LookupItem[] = [
     name: "ETH.LIMO",
     getLabel: (r, t) => t("lookup.limo", { label: r.label }),
     icon: limoIcon,
-    shouldShow: (r) => ensUtils.isActive(r.status),
+    shouldShow: (r) =>
+      ensUtils.isActive(r.status) ||
+      r.status === "Unknown" ||
+      (ensUtils.isGrace(r.status) && r.protocol !== "v2"),
     getLink: (r) => `https://${r.label}.eth.limo/`,
   },
   {
