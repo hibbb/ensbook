@@ -6,7 +6,13 @@ import { formatDate } from "../../../utils/format";
 
 type Asset = Parameters<typeof fetchRecentSales>[0];
 
-export function RecentSales({ asset }: { asset: Asset }) {
+export function RecentSales({
+  asset,
+  cached,
+}: {
+  asset: Asset;
+  cached: boolean;
+}) {
   const { t } = useTranslation();
   const query = useQuery(
     queryOptions({
@@ -17,6 +23,8 @@ export function RecentSales({ asset }: { asset: Asset }) {
         asset.tokenId,
       ],
       queryFn: ({ signal }) => fetchRecentSales(asset, signal),
+      enabled: !cached,
+      subscribed: !cached,
       staleTime: 300_000,
       gcTime: 1_800_000,
       retry: false,
@@ -29,7 +37,15 @@ export function RecentSales({ asset }: { asset: Asset }) {
         {t("dashboard.recent_sales")}
       </h4>
       {query.isPending && (
-        <p>{t(query.isPaused ? "dashboard.paused" : "common.loading")}</p>
+        <p>
+          {t(
+            cached
+              ? "common.unknown"
+              : query.isPaused
+                ? "dashboard.paused"
+                : "common.loading",
+          )}
+        </p>
       )}
       {query.data && (
         <>
@@ -72,7 +88,7 @@ export function RecentSales({ asset }: { asset: Asset }) {
           <button
             type="button"
             className="min-h-8 text-link-hover underline"
-            disabled={query.isFetching || query.isPaused}
+            disabled={cached || query.isFetching || query.isPaused}
             onClick={() => void query.refetch()}
           >
             {t("common.retry")}

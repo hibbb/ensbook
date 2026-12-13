@@ -119,6 +119,59 @@ it("renders the row snapshot, links and exact countdown without a query provider
   expect(fetch).not.toHaveBeenCalled();
 });
 
+it("keeps cached V1 details during verification and replaces them when the owner changes", () => {
+  const previous: NameRecord = {
+    ...active,
+    protocol: "v1",
+    v1WrapperState: "unwrapped",
+    blockNumber: "24999999",
+  };
+  const current: NameRecord = {
+    ...previous,
+    owner: null,
+    ownerPrimaryName: undefined,
+    v1WrapperState: "unknown",
+    blockNumber: "25000000",
+    previousOwnership: {
+      owner: previous.owner!,
+      primaryName: previous.ownerPrimaryName,
+      v1WrapperState: "unwrapped",
+      blockNumber: previous.blockNumber!,
+    },
+  };
+  const client = new QueryClient();
+  const target = dashboardTarget(previous, now)!;
+  const resolver = "0x1111111111111111111111111111111111111111";
+  client.setQueryData(dashboardAddressOptions(target, "resolver").queryKey, {
+    address: resolver,
+    blockNumber: target.blockNumber,
+  });
+  try {
+    const cached = dashboard(current, { isOwnerLoading: true }, client);
+    expect(cached).toContain(en.dashboard.cached_details);
+    expect(cached).toContain(previous.ownerPrimaryName);
+    expect(cached).toContain(resolver);
+    expect(cached).toContain(en.dashboard.listing);
+
+    const updated = dashboard(
+      {
+        ...current,
+        previousOwnership: undefined,
+        owner: "0x9999999999999999999999999999999999999999",
+        v1WrapperState: "unwrapped",
+      },
+      {},
+      client,
+    );
+    expect(updated).not.toContain(en.dashboard.cached_details);
+    expect(updated).not.toContain(previous.owner);
+    expect(updated).not.toContain(resolver);
+    expect(updated).toContain("0x9999...9999");
+  } finally {
+    client.clear();
+  }
+});
+
 it("includes row actions and the saved memo in the dashboard", () => {
   const html = dashboard(
     { ...active, memo: "Watch closely\nFollow the next renewal" },

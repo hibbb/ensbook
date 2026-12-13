@@ -13,17 +13,22 @@ export function MarketSection({
   now,
   market,
   grace,
+  cached,
 }: {
   asset: Parameters<typeof openSeaRateLimiter.preferAsset>[0];
   now: number;
   market: SimpleMarketData;
   grace: boolean;
+  cached: boolean;
 }) {
   const { t } = useTranslation();
   const { contract, tokenId } = asset;
   useEffect(
-    () => openSeaRateLimiter.preferAsset({ contract, tokenId }),
-    [contract, tokenId],
+    () =>
+      cached
+        ? undefined
+        : openSeaRateLimiter.preferAsset({ contract, tokenId }),
+    [cached, contract, tokenId],
   );
   return (
     <section className="space-y-2">
@@ -111,7 +116,7 @@ export function MarketSection({
       {grace && (
         <p className="text-xs text-amber-800">{t("dashboard.grace_orders")}</p>
       )}
-      {OPENSEA_API_KEY && <RecentSales asset={asset} />}
+      {OPENSEA_API_KEY && <RecentSales asset={asset} cached={cached} />}
     </section>
   );
 }

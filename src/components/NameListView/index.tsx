@@ -114,11 +114,15 @@ export const NameListView = ({
       {(queryFailed || historyUnavailable) && (
         <div
           role="alert"
-          className="mb-4 flex items-center gap-3 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800"
+          className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 ml-auto flex max-w-md items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 shadow-lg"
         >
           <span>{failureMessages.join(" ")}</span>
           {onRetry && (
-            <button type="button" onClick={onRetry} className="text-link">
+            <button
+              type="button"
+              onClick={onRetry}
+              className="shrink-0 font-semibold underline underline-offset-2"
+            >
               {t("common.retry")}
             </button>
           )}

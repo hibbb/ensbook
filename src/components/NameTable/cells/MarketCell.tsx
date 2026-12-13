@@ -2,7 +2,6 @@
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  faClock,
   faTag,
   faTriangleExclamation,
 } from "@fortawesome/free-solid-svg-icons";
@@ -157,14 +156,7 @@ export const MarketCell = ({
           }}
         >
           {isPreviousAsset && (
-            <>
-              <FontAwesomeIcon
-                icon={faClock}
-                className="shrink-0 text-xs text-amber-700"
-                aria-hidden="true"
-              />
-              <span className="sr-only">{t("market.previous_asset")}</span>
-            </>
+            <span className="sr-only">{t("market.previous_asset")}</span>
           )}
           {/* A. Listing Price */}
           {data.listing ? (

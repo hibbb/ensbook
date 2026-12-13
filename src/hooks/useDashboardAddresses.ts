@@ -87,10 +87,12 @@ export function dashboardAddressOptions(
   });
 }
 
-export function useDashboardAddresses(target: DashboardTarget) {
+export function useDashboardAddresses(target: DashboardTarget, enabled = true) {
   return useQueries({
-    queries: target.fields.map((field) =>
-      dashboardAddressOptions(target, field),
-    ),
+    queries: target.fields.map((field) => ({
+      ...dashboardAddressOptions(target, field),
+      enabled,
+    })),
+    subscribed: enabled,
   });
 }

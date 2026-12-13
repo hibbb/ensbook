@@ -7,9 +7,15 @@ import type { DashboardTarget } from "../../../services/rpc/fetchDashboardAddres
 import { AddressValue } from "./CopyValue";
 import { DashboardFields } from "./DashboardFields";
 
-export function ConfigurationSection({ target }: { target: DashboardTarget }) {
+export function ConfigurationSection({
+  target,
+  cached,
+}: {
+  target: DashboardTarget;
+  cached: boolean;
+}) {
   const { t } = useTranslation();
-  const queries = useDashboardAddresses(target);
+  const queries = useDashboardAddresses(target, !cached);
   const busy = queries.some((query) => query.isFetching);
   return (
     <section className="space-y-2">
@@ -18,7 +24,7 @@ export function ConfigurationSection({ target }: { target: DashboardTarget }) {
         <button
           type="button"
           className="flex min-h-7 shrink-0 items-center gap-1 text-xs text-link-hover disabled:text-gray-500"
-          disabled={busy}
+          disabled={cached || busy}
           onClick={() => queries.forEach((query) => void query.refetch())}
         >
           <FontAwesomeIcon
@@ -56,7 +62,13 @@ export function ConfigurationSection({ target }: { target: DashboardTarget }) {
               </dt>
               <dd>
                 {query.isPending &&
-                  t(query.isPaused ? "dashboard.paused" : "common.loading")}
+                  t(
+                    cached
+                      ? "common.unknown"
+                      : query.isPaused
+                        ? "dashboard.paused"
+                        : "common.loading",
+                  )}
                 {value === null &&
                   t(
                     field === "v2Resolver"
@@ -70,7 +82,7 @@ export function ConfigurationSection({ target }: { target: DashboardTarget }) {
                       t(query.data ? "dashboard.stale" : "dashboard.error")}
                     <button
                       type="button"
-                      disabled={query.isFetching}
+                      disabled={cached || query.isFetching}
                       className="min-h-7 text-link-hover underline"
                       aria-label={t("dashboard.retry", { label })}
                       onClick={() => void query.refetch()}

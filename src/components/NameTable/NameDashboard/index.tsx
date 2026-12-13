@@ -95,21 +95,47 @@ export function DashboardContent({
 }: DashboardProps & { market: SimpleMarketData }) {
   const { t } = useTranslation();
   const showOwnership = !isLoading && isRenewable(record.status);
-  const asset = showOwnership ? currentAsset(record) : null;
+  const previous =
+    showOwnership && isOwnerLoading && !record.stale
+      ? record.previousOwnership
+      : undefined;
+  // The fallback is tied to the same V1 registration and stage by useRecords.
+  // Use its original block for cached details, and the live record for actions.
+  const displayedRecord = previous
+    ? {
+        ...record,
+        blockNumber: previous.blockNumber,
+        owner: previous.owner,
+        ownerPrimaryName: previous.primaryName,
+        wrapped: previous.v1WrapperState === "wrapped",
+        v1WrapperState: previous.v1WrapperState,
+      }
+    : record;
+  const asset = showOwnership ? currentAsset(displayedRecord) : null;
   const hasAction = !isLoading && !!ensActionUrl(record);
   const target =
-    showOwnership && !isOwnerLoading ? dashboardTarget(record, now) : null;
+    showOwnership && (!isOwnerLoading || previous)
+      ? dashboardTarget(displayedRecord, now)
+      : null;
+  const cacheMessage = previous
+    ? t("dashboard.cached_details")
+    : record.stale
+      ? t("dashboard.stale")
+      : "";
   return (
-    <div className="space-y-5 px-4 py-4 text-sm leading-5 sm:px-6 sm:py-5 [&_h3]:flex [&_h3]:min-h-7 [&_h3]:items-center [&_h3]:font-bold">
-      {record.stale && (
-        <p className="text-amber-800">{t("common.query_failed")}</p>
-      )}
+    <div className="px-4 pt-2 pb-4 text-sm leading-5 sm:px-6 sm:pb-5 [&_h3]:flex [&_h3]:min-h-7 [&_h3]:items-center [&_h3]:font-bold">
+      <p
+        role="status"
+        className="mb-1 min-h-8 text-xs leading-4 text-amber-800 sm:min-h-4"
+      >
+        {cacheMessage}
+      </p>
       <div className="grid divide-y divide-table-border lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,0.85fr)] lg:divide-x lg:divide-y-0 [&>div>section+section]:border-t [&>div>section+section]:border-table-border [&>div>section+section]:pt-4">
         <div className="min-w-0 space-y-4 pb-4 lg:pb-0 lg:pr-5">
           {(showOwnership || isLoading) && (
             <OwnershipSection
-              record={record}
-              isLoading={isLoading || isOwnerLoading}
+              record={displayedRecord}
+              isLoading={isLoading || (isOwnerLoading && !previous)}
               canViewPortfolio={canViewPortfolio}
             />
           )}
@@ -149,15 +175,18 @@ export function DashboardContent({
                 now={now}
                 market={market}
                 grace={record.status === "Grace"}
+                cached={!!previous}
               />
             )}
-            {target && <ConfigurationSection target={target} />}
+            {target && (
+              <ConfigurationSection target={target} cached={!!previous} />
+            )}
           </div>
         )}
         <div
           className={`min-w-0 pt-4 lg:pt-0 lg:pl-5 ${asset || target ? "" : "lg:col-start-3"}`}
         >
-          <Resources record={record} />
+          <Resources record={displayedRecord} />
         </div>
       </div>
     </div>
@@ -166,7 +195,11 @@ export function DashboardContent({
 
 function DashboardBody(props: DashboardProps) {
   // Share cached and in-flight quotes with the visible table row.
-  const { data } = useMarketData(props.record, !props.isLoading);
+  const { data } = useMarketData(
+    props.record,
+    !props.isLoading,
+    props.isOwnerLoading,
+  );
   return <DashboardContent {...props} market={data} />;
 }
 
