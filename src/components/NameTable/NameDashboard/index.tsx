@@ -5,6 +5,8 @@ import type { SimpleMarketData } from "../../../types/marketData";
 import { STATUS_COLOR_BG, STATUS_COLOR_TEXT } from "../../../config/constants";
 import { currentAsset, isRenewable } from "../../../utils/ens";
 import { getAvailableLookups } from "../../../utils/lookupProvider";
+import { dashboardTarget } from "../../../hooks/useDashboardAddresses";
+import { ConfigurationSection } from "./ConfigurationSection";
 import { LifecycleSection } from "./LifecycleSection";
 import { MarketSection } from "./MarketSection";
 import { OwnershipSection } from "./OwnershipSection";
@@ -78,6 +80,8 @@ function DashboardContent({
 }: DashboardProps) {
   const { t } = useTranslation();
   const showOwnership = !isLoading && isRenewable(record.status);
+  const target =
+    showOwnership && !isOwnerLoading ? dashboardTarget(record, now) : null;
   const version =
     showOwnership && record.protocol !== "unknown"
       ? record.protocol.toUpperCase()
@@ -115,6 +119,7 @@ function DashboardContent({
               />
             )}
             <OwnershipSection record={record} isLoading={isOwnerLoading} />
+            {target && <ConfigurationSection target={target} />}
           </>
         )}
         <div

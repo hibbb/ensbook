@@ -1,4 +1,10 @@
 // Read-only ABIs used by Ethereum mainnet queries.
+import { parseAbi } from "viem";
+
+export const ensRegistryAbi = parseAbi([
+  "function owner(bytes32 node) view returns (address)",
+  "function resolver(bytes32 node) view returns (address)",
+]);
 
 export const ethRegistrarAbi = [
   {
