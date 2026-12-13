@@ -255,6 +255,18 @@
     "configuration": "管理与解析",
     "manager": "V1 管理员",
     "resolver": "V1 解析器合约",
+    "v2Resolver": "V2 解析器合约",
+    "subregistry": "V2 子注册表",
+    "no_direct_resolver": "未直接设置，可能继承上级解析器",
+    "contract_explorer": "在 Etherscan 查看{{label}}",
+    "contract_type": {
+      "standard": "标准配置",
+      "migration": "官方迁移兼容",
+      "legacy": "旧版标准实现",
+      "custom": "自定义配置",
+      "unknownImplementation": "官方工厂部署，当前实现未识别",
+      "unverified": "暂无法验证部署来源"
+    },
     "ethAddress": "ETH 解析地址",
     "copy": "复制{{label}} {{value}}",
     "same_owner": "同所有者",

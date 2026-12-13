@@ -255,6 +255,18 @@
     "configuration": "Management and resolution",
     "manager": "V1 manager",
     "resolver": "V1 resolver contract",
+    "v2Resolver": "V2 resolver contract",
+    "subregistry": "V2 subregistry",
+    "no_direct_resolver": "No direct setting. May inherit an ancestor resolver.",
+    "contract_explorer": "View {{label}} on Etherscan",
+    "contract_type": {
+      "standard": "Standard configuration",
+      "migration": "ENS migration compatibility",
+      "legacy": "Older standard implementation",
+      "custom": "Custom configuration",
+      "unknownImplementation": "ENS factory, unrecognized implementation",
+      "unverified": "Could not verify deployment"
+    },
     "ethAddress": "Resolved ETH address",
     "copy": "Copy {{label}} {{value}}",
     "same_owner": "Same as owner",

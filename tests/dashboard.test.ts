@@ -2,6 +2,7 @@ import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { NameDashboard } from "../src/components/NameTable/NameDashboard";
 import { stageEnd, timeline } from "../src/components/NameTable/timeline";
@@ -10,6 +11,10 @@ import en from "../src/i18n/locales/en.json";
 import zh from "../src/i18n/locales/zh.json";
 import { getAvailableLookups } from "../src/utils/lookupProvider";
 import { createNameRecord } from "../src/utils/nameRecords";
+import {
+  dashboardAddressOptions,
+  dashboardTarget,
+} from "../src/hooks/useDashboardAddresses";
 import type { NameRecord } from "../src/types/ensNames";
 
 const now = 2_000_000_000;
@@ -35,23 +40,62 @@ await i18n.init({
 function dashboard(
   record: NameRecord,
   props: Partial<ComponentProps<typeof NameDashboard>> = {},
+  queryClient?: QueryClient,
 ) {
+  const content = createElement(
+    I18nextProvider,
+    { i18n },
+    createElement(NameDashboard, {
+      id: "details",
+      record,
+      now,
+      isLoading: false,
+      isOwnerLoading: false,
+      market: {},
+      ...props,
+    }),
+  );
   return renderToStaticMarkup(
-    createElement(
-      I18nextProvider,
-      { i18n },
-      createElement(NameDashboard, {
-        id: "details",
-        record,
-        now,
-        isLoading: false,
-        isOwnerLoading: false,
-        market: {},
-        ...props,
-      }),
-    ),
+    queryClient
+      ? createElement(QueryClientProvider, { client: queryClient }, content)
+      : content,
   );
 }
+
+it("renders custom V2 pointers with copy and explorer actions and distinguishes absent direct resolvers", () => {
+  const record = { ...active, blockNumber: "25000000" };
+  const target = dashboardTarget(record, now)!;
+  const client = new QueryClient();
+  const address = "0x1111111111111111111111111111111111111111";
+  const set = (classification: "custom" | "unverified" | "standard") =>
+    client.setQueryData(
+      dashboardAddressOptions(target, "subregistry").queryKey,
+      { address, classification, blockNumber: target.blockNumber },
+    );
+  client.setQueryData(dashboardAddressOptions(target, "v2Resolver").queryKey, {
+    address: null,
+    blockNumber: target.blockNumber,
+  });
+  try {
+    set("custom");
+    const html = dashboard(record, {}, client);
+    expect(html).toContain(en.dashboard.no_direct_resolver);
+    expect(html).toContain(en.dashboard.contract_type.custom);
+    expect(html).toContain(`https://etherscan.io/address/${address}`);
+    expect(html).toContain(`Copy V2 subregistry ${address}`);
+    set("unverified");
+    const unverified = dashboard(record, {}, client);
+    expect(unverified).toContain(en.dashboard.contract_type.unverified);
+    expect(unverified).toContain("Retry V2 subregistry");
+    expect(unverified).not.toContain(en.dashboard.contract_type.custom);
+    set("standard");
+    const standard = dashboard(record, {}, client);
+    expect(standard).toContain(en.dashboard.contract_type.standard);
+    expect(standard).not.toContain(address);
+  } finally {
+    client.clear();
+  }
+});
 
 it("renders the row snapshot, links and exact countdown without a query provider", () => {
   const fetch = vi.fn();

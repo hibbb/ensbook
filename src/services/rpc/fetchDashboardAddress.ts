@@ -10,7 +10,9 @@ import { ensRegistryAbi } from "../../abis";
 import { MAINNET_CONTRACTS } from "../../config/contracts";
 import { createDashboardClient } from "./dashboardClient";
 
-export type DashboardField = "manager" | "resolver" | "ethAddress";
+type AddressField = "manager" | "resolver" | "ethAddress";
+export type DashboardContractField = "v2Resolver" | "subregistry";
+export type DashboardField = AddressField | DashboardContractField;
 
 export interface DashboardTarget {
   name: string;
@@ -25,7 +27,7 @@ export interface DashboardTarget {
 
 export async function fetchDashboardAddress(
   target: DashboardTarget,
-  field: DashboardField,
+  field: AddressField,
   signal: AbortSignal,
 ) {
   signal.throwIfAborted();

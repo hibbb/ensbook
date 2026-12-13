@@ -59,7 +59,11 @@ it("limits lookups to live and confirmed assets and never calls a wrapper the ma
   expect(
     dashboardTarget({ ...record, v1WrapperState: "wrapped" }, now)?.fields,
   ).toEqual(["resolver", "ethAddress"]);
-  expect(dashboardTarget(v2, now)?.fields).toEqual(["ethAddress"]);
+  expect(dashboardTarget(v2, now)?.fields).toEqual([
+    "v2Resolver",
+    "subregistry",
+    "ethAddress",
+  ]);
   for (const overrides of [
     { status: "Grace" },
     { status: "Unknown" },

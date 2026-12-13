@@ -9,6 +9,7 @@ import {
   type DashboardField,
   type DashboardTarget,
 } from "../services/rpc/fetchDashboardAddress";
+import { fetchDashboardContract } from "../services/rpc/fetchDashboardContract";
 
 export function dashboardTarget(
   record: NameRecord,
@@ -35,6 +36,8 @@ export function dashboardTarget(
   if (record.protocol === "v1") {
     if (record.v1WrapperState === "unwrapped") fields.push("manager");
     fields.push("resolver");
+  } else {
+    fields.push("v2Resolver", "subregistry");
   }
   fields.push("ethAddress");
   return {
@@ -64,11 +67,21 @@ export function dashboardAddressOptions(
       target.expiryTime,
       field,
     ],
-    queryFn: async ({ signal }) => ({
-      address: await fetchDashboardAddress(target, field, signal),
-      blockNumber: target.blockNumber,
-    }),
-    staleTime: (query) => (query.state.status === "error" ? 0 : 120_000),
+    queryFn: async ({ signal }) => {
+      const result =
+        field === "v2Resolver" || field === "subregistry"
+          ? await fetchDashboardContract(target, field, signal)
+          : {
+              address: await fetchDashboardAddress(target, field, signal),
+              classification: undefined,
+            };
+      return { ...result, blockNumber: target.blockNumber };
+    },
+    staleTime: (query) =>
+      query.state.status === "error" ||
+      query.state.data?.classification === "unverified"
+        ? 0
+        : 120_000,
     gcTime: 900_000,
     retry: false,
   });

@@ -2,6 +2,7 @@ import { faRotateRight } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useTranslation } from "react-i18next";
 import { isAddressEqual } from "viem";
+import { ETHERSCAN_BASE_URL } from "../../../config/env";
 import { useDashboardAddresses } from "../../../hooks/useDashboardAddresses";
 import type { DashboardTarget } from "../../../services/rpc/fetchDashboardAddress";
 import { CopyValue } from "./CopyValue";
@@ -32,6 +33,10 @@ export function ConfigurationSection({ target }: { target: DashboardTarget }) {
           const field = target.fields[index];
           const label = t(`dashboard.${field}`);
           const value = query.data?.address;
+          const classification = query.data?.classification;
+          const unverified = classification === "unverified";
+          const sameOwner =
+            field === "manager" && value && isAddressEqual(target.owner, value);
           return (
             <div key={field} className="min-w-0" aria-busy={query.isFetching}>
               <dt className="flex flex-wrap items-baseline justify-between gap-x-2 text-gray-600">
@@ -43,24 +48,44 @@ export function ConfigurationSection({ target }: { target: DashboardTarget }) {
                 )}
               </dt>
               <dd>
-                {query.isPending ? (
+                {query.isPending && (
                   <span>
                     {t(query.isPaused ? "dashboard.paused" : "common.loading")}
                   </span>
-                ) : value === null ? (
-                  <span>{t("dashboard.unset")}</span>
-                ) : (
-                  value &&
-                  (field === "manager" &&
-                  isAddressEqual(target.owner, value) ? (
-                    <span>{t("dashboard.same_owner")}</span>
-                  ) : (
-                    <CopyValue label={label} value={value} />
-                  ))
                 )}
-                {query.isError && (
+                {value === null && (
+                  <span>
+                    {t(
+                      field === "v2Resolver"
+                        ? "dashboard.no_direct_resolver"
+                        : "dashboard.unset",
+                    )}
+                  </span>
+                )}
+                {classification && (
+                  <span className={unverified ? "text-amber-800" : undefined}>
+                    {t(`dashboard.contract_type.${classification}`)}
+                  </span>
+                )}
+                {sameOwner && <span>{t("dashboard.same_owner")}</span>}
+                {value && !sameOwner && classification !== "standard" && (
+                  <CopyValue label={label} value={value} />
+                )}
+                {value && classification && classification !== "standard" && (
+                  <a
+                    href={`${ETHERSCAN_BASE_URL}/address/${value}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-cyan-700 underline"
+                    aria-label={t("dashboard.contract_explorer", { label })}
+                  >
+                    Etherscan
+                  </a>
+                )}
+                {(query.isError || unverified) && (
                   <div className="flex items-center gap-2 text-xs text-amber-800">
-                    {t(query.data ? "dashboard.stale" : "dashboard.error")}
+                    {query.isError &&
+                      t(query.data ? "dashboard.stale" : "dashboard.error")}
                     <button
                       type="button"
                       disabled={query.isFetching}

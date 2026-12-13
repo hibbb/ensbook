@@ -18,3 +18,15 @@ export const MAINNET_CONTRACTS: ContractAddresses = {
   ENS_PUBLIC_RESOLVER: "0x231b0Ee14048e9dCcD1d247744d114a4EB5E8E63",
   ENS_V2_ETH_REGISTRY: "0xf60aba43e1f7f3dab1186ff03b561401c9df85e2",
 };
+
+// https://docs.ens.domains/learn/deployments/
+export const ENS_V2_MAINNET = {
+  resolverFactory: "0x77510ba162dfea3d8989e3f0928a691b345730d2",
+  registryFactory: "0x6b9bcaad92b05ed24d3e01950048b73e8633053f",
+  permissionedResolver: "0x565b0f456a04ac9b48758190e90030623cff57c5",
+  userRegistry: "0x3269b830b61b3186dc6d2f57cab118e2fbc3e2df",
+  legacyUserRegistry: "0xfaa23592aca10a6d8875b18ea86954e8eb6d8d72",
+  wrapperRegistry: "0xe86a4ef4d7a210aaa1d6a9594fc7add7cd2cf888",
+  v1Mirror: "0x394d8eb4a4fdf599384deab25f31d111d755c398",
+  publicResolverV2: "0x66f9f566ff2f26309c1bd9134388478a801da3e1",
+} as const;
