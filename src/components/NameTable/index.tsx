@@ -1,9 +1,16 @@
 // src/components/NameTable/index.tsx
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, {
+  useState,
+  useEffect,
+  useMemo,
+  useRef,
+  useCallback,
+} from "react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { TableHeader } from "./TableHeader";
+import { NameDashboard } from "./NameDashboard";
 import { TableRow } from "./TableRow";
 import { SkeletonRow } from "./SkeletonRow";
 import { Pagination } from "../ui/Pagination";
@@ -60,7 +67,14 @@ interface NameTableProps {
 const NameTableComponent = (props: NameTableProps) => {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   const [currentPage, setCurrentPage] = useState(1);
-  const [expandedName, setExpandedName] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{
+    namehash: string;
+    pathname: string;
+    page: number;
+    trigger: HTMLButtonElement;
+  } | null>(null);
+  const tableRef = useRef<HTMLDivElement>(null);
+  const closeDashboard = useCallback(() => setSelection(null), []);
   const { pathname } = useLocation();
   const pageSize = ITEMS_PER_PAGE;
   const { t } = useTranslation();
@@ -91,15 +105,16 @@ const NameTableComponent = (props: NameTableProps) => {
 
   const displayRecords = usePrimaryNames(paginatedBasicRecords);
 
-  useEffect(() => setExpandedName(null), [pathname, currentPage]);
+  const visibleRecords = displayRecords ?? paginatedBasicRecords;
+  const selectedRecord =
+    selection?.pathname === pathname && selection.page === currentPage
+      ? visibleRecords.find((record) => record.namehash === selection.namehash)
+      : undefined;
+  const hasSelection = !!selection;
+  const selectedRecordIsVisible = !!selectedRecord;
   useEffect(() => {
-    if (
-      expandedName &&
-      !paginatedBasicRecords.some((r) => r.namehash === expandedName)
-    ) {
-      setExpandedName(null);
-    }
-  }, [expandedName, paginatedBasicRecords]);
+    if (hasSelection && !selectedRecordIsVisible) closeDashboard();
+  }, [hasSelection, selectedRecordIsVisible, closeDashboard]);
 
   // Once names are known, keep their rows visible during all background work.
   const showSkeleton = props.isLoading && safeRecords.length === 0;
@@ -118,8 +133,12 @@ const NameTableComponent = (props: NameTableProps) => {
     : "";
 
   return (
-    <div className="rounded-xl border border-gray-100 relative flex flex-col">
-      <div className="overflow-x-auto lg:overflow-visible rounded-t-xl [container-type:inline-size]">
+    <div
+      ref={tableRef}
+      tabIndex={-1}
+      className="rounded-xl border border-gray-100 relative flex flex-col"
+    >
+      <div className="overflow-x-auto lg:overflow-visible rounded-t-xl">
         <table
           className={`min-w-full border-separate border-spacing-x-0 border-spacing-y-0.5 bg-background [&_td]:p-0 [&_th]:p-0 [&_td>div]:px-2 [&_td>div]:py-2 [&_th>div]:px-2 [&_th>div]:py-3 ${bottomRoundedClass}`}
         >
@@ -148,15 +167,17 @@ const NameTableComponent = (props: NameTableProps) => {
                 <SkeletonRow key={i} />
               ))
             ) : safeRecords.length > 0 ? (
-              (displayRecords || paginatedBasicRecords).map((r, i) => (
+              visibleRecords.map((r, i) => (
                 <TableRow
                   key={r.namehash}
                   record={r}
-                  expanded={expandedName === r.namehash}
-                  onToggleDashboard={() =>
-                    setExpandedName((current) =>
-                      current === r.namehash ? null : r.namehash,
-                    )
+                  onOpenDashboard={({ currentTarget }) =>
+                    setSelection({
+                      namehash: r.namehash,
+                      pathname,
+                      page: currentPage,
+                      trigger: currentTarget,
+                    })
                   }
                   isLoading={props.loadingLabels?.has(r.label)}
                   isOwnerLoading={props.ownerLoadingLabels?.has(r.label)}
@@ -199,6 +220,18 @@ const NameTableComponent = (props: NameTableProps) => {
         totalCount={props.totalRecordsCount ?? safeRecords.length}
         filteredCount={safeRecords.length}
       />
+      {selection && selectedRecord && (
+        <NameDashboard
+          key={selectedRecord.namehash}
+          record={selectedRecord}
+          now={now}
+          isLoading={!!props.loadingLabels?.has(selectedRecord.label)}
+          isOwnerLoading={!!props.ownerLoadingLabels?.has(selectedRecord.label)}
+          onClose={closeDashboard}
+          trigger={selection.trigger}
+          fallbackFocusRef={tableRef}
+        />
+      )}
     </div>
   );
 };

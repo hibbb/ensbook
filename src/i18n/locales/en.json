@@ -252,6 +252,7 @@
   },
   "dashboard": {
     "title": "Dashboard for {{name}}",
+    "close": "Close dashboard",
     "configuration": "Management and resolution",
     "manager": "V1 manager",
     "resolver": "V1 resolver contract",

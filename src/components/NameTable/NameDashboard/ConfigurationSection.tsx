@@ -12,7 +12,7 @@ export function ConfigurationSection({ target }: { target: DashboardTarget }) {
   const queries = useDashboardAddresses(target);
   const busy = queries.some((query) => query.isFetching);
   return (
-    <section className="col-span-full border-t border-gray-200 pt-3">
+    <section>
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="!mb-0">{t("dashboard.configuration")}</h3>
         <button
@@ -28,7 +28,7 @@ export function ConfigurationSection({ target }: { target: DashboardTarget }) {
           {t(busy ? "dashboard.updating" : "dashboard.refresh")}
         </button>
       </div>
-      <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+      <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
         {queries.map((query, index) => {
           const field = target.fields[index];
           const label = t(`dashboard.${field}`);

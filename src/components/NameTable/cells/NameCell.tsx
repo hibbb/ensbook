@@ -1,9 +1,9 @@
 // src/components/NameTable/cells/NameCell.tsx
 
-import { useMemo } from "react";
+import { useMemo, type MouseEventHandler } from "react";
 import { useTranslation } from "react-i18next";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
+import { faCircleInfo } from "@fortawesome/free-solid-svg-icons";
 
 import type { NameRecord } from "../../../types/ensNames";
 import { MemoEditor } from "../../MemoEditor";
@@ -17,8 +17,7 @@ import {
 interface NameCellProps {
   record: NameRecord;
   showCollectionTags?: boolean;
-  dashboardId?: string;
-  onToggleDashboard: () => void;
+  onOpenDashboard: MouseEventHandler<HTMLButtonElement>;
 }
 
 const COLLECTION_BADGES: Record<
@@ -44,8 +43,7 @@ const COLLECTION_BADGES: Record<
 export const NameCell = ({
   record,
   showCollectionTags = true,
-  dashboardId,
-  onToggleDashboard,
+  onOpenDashboard,
 }: NameCellProps) => {
   const { t } = useTranslation();
   const isV2 = record.protocol === "v2";
@@ -61,16 +59,12 @@ export const NameCell = ({
     <div className="h-12 flex items-center">
       <button
         type="button"
-        aria-expanded={!!dashboardId}
-        aria-controls={dashboardId}
+        aria-haspopup="dialog"
         aria-label={t("dashboard.title", { name: fullName })}
-        onClick={onToggleDashboard}
-        className="-ml-2 mr-0.5 flex size-10 shrink-0 items-center justify-center rounded-md text-xs text-gray-500 hover:text-cyan-700 focus-visible:outline-cyan-600 aria-expanded:text-cyan-700 lg:size-8"
+        onClick={onOpenDashboard}
+        className="-ml-2 mr-0.5 flex size-10 shrink-0 items-center justify-center rounded-md text-xs text-gray-500 hover:text-cyan-700 focus-visible:outline-cyan-600 lg:size-8"
       >
-        <FontAwesomeIcon
-          icon={faChevronRight}
-          className={dashboardId ? "rotate-90" : ""}
-        />
+        <FontAwesomeIcon icon={faCircleInfo} />
       </button>
       <div className="flex items-center gap-2 whitespace-nowrap">
         <NameCopyTooltip name={fullName}>

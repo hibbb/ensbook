@@ -4,7 +4,7 @@ import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
-import { NameDashboard } from "../src/components/NameTable/NameDashboard";
+import { DashboardContent } from "../src/components/NameTable/NameDashboard";
 import { stageEnd, timeline } from "../src/components/NameTable/timeline";
 import { PREMIUM_PERIOD_DURATION } from "../src/config/constants";
 import en from "../src/i18n/locales/en.json";
@@ -39,14 +39,13 @@ await i18n.init({
 
 function dashboard(
   record: NameRecord,
-  props: Partial<ComponentProps<typeof NameDashboard>> = {},
+  props: Partial<ComponentProps<typeof DashboardContent>> = {},
   queryClient?: QueryClient,
 ) {
   const content = createElement(
     I18nextProvider,
     { i18n },
-    createElement(NameDashboard, {
-      id: "details",
+    createElement(DashboardContent, {
       record,
       now,
       isLoading: false,
@@ -101,7 +100,7 @@ it("renders the row snapshot, links and exact countdown without a query provider
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   const html = dashboard(active);
-  expect(html).toContain('colSpan="8"');
+  expect(html).not.toContain("<tr");
   expect(html).toContain("01:01:01");
   expect(dashboard(active, { now: now + 1 })).toContain("01:01:00");
   expect(html).toContain(active.owner);

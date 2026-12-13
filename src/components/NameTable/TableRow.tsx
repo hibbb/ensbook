@@ -1,6 +1,6 @@
 // src/components/NameTable/TableRow.tsx
 
-import { useRef, useEffect, useId, useState } from "react";
+import { useRef, useEffect, useState, type MouseEventHandler } from "react";
 import { useTranslation } from "react-i18next";
 import type { NameRecord } from "../../types/ensNames";
 
@@ -14,12 +14,10 @@ import { LookupsCell } from "./cells/LookupsCell";
 import { ControlCell } from "./cells/ControlCell";
 
 import { useMarketData } from "../../hooks/useMarketData";
-import { NameDashboard } from "./NameDashboard";
 
 interface TableRowProps {
   record: NameRecord;
-  expanded: boolean;
-  onToggleDashboard: () => void;
+  onOpenDashboard: MouseEventHandler<HTMLButtonElement>;
   isLoading?: boolean;
   isOwnerLoading?: boolean;
   index: number;
@@ -34,8 +32,7 @@ interface TableRowProps {
 
 export const TableRow = ({
   record,
-  expanded,
-  onToggleDashboard,
+  onOpenDashboard,
   isLoading = false,
   isOwnerLoading = false,
   index,
@@ -48,7 +45,6 @@ export const TableRow = ({
   showCollectionTags,
 }: TableRowProps) => {
   const { t } = useTranslation();
-  const dashboardId = useId();
   const loadingCell = (
     <div
       className="h-12 flex items-center"
@@ -83,14 +79,14 @@ export const TableRow = ({
   // 🚀 将市场数据的获取下放到每一行
   const { data: marketData, isLoading: isMarketLoading } = useMarketData(
     record,
-    isVisible || expanded,
+    isVisible,
   );
 
-  const row = (
+  return (
     <tr
       ref={rowRef}
       aria-busy={isLoading}
-      className={`group transition-colors duration-150 last:border-0 hover:bg-cyan-50 ${expanded ? "bg-cyan-50" : "bg-table-row"}`}
+      className="group transition-colors duration-150 last:border-0 bg-table-row hover:bg-cyan-50"
     >
       <td className="w-14 text-center">
         <IndexCell
@@ -104,8 +100,7 @@ export const TableRow = ({
         <NameCell
           record={record}
           showCollectionTags={showCollectionTags}
-          dashboardId={expanded ? dashboardId : undefined}
-          onToggleDashboard={onToggleDashboard}
+          onOpenDashboard={onOpenDashboard}
         />
       </td>
 
@@ -153,21 +148,5 @@ export const TableRow = ({
         />
       </td>
     </tr>
-  );
-
-  return (
-    <>
-      {row}
-      {expanded && (
-        <NameDashboard
-          id={dashboardId}
-          record={record}
-          now={now}
-          isLoading={isLoading}
-          isOwnerLoading={isOwnerLoading}
-          market={marketData}
-        />
-      )}
-    </>
   );
 };
