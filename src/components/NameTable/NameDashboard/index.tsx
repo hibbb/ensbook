@@ -137,6 +137,7 @@ export function DashboardContent({
               record={displayedRecord}
               isLoading={isLoading || (isOwnerLoading && !previous)}
               canViewPortfolio={canViewPortfolio}
+              cached={!!previous || !!record.stale}
             />
           )}
           <LifecycleSection record={record} now={now} isLoading={isLoading} />

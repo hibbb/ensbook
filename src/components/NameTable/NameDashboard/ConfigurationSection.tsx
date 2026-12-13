@@ -75,7 +75,14 @@ export function ConfigurationSection({
                       ? "dashboard.no_direct_resolver"
                       : "dashboard.unset",
                   )}
-                {value && <AddressValue label={label} value={value} />}
+                {value && (
+                  <AddressValue
+                    label={label}
+                    value={value}
+                    cached={cached}
+                    showPrimaryName={field !== "ethAddress"}
+                  />
+                )}
                 {(query.isError || unverified) && (
                   <div className="flex flex-wrap items-center justify-end gap-x-2 text-amber-800">
                     {query.isError &&

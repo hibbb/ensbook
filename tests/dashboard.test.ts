@@ -40,7 +40,7 @@ await i18n.init({
 function dashboard(
   record: NameRecord,
   props: Partial<ComponentProps<typeof DashboardContent>> = {},
-  queryClient?: QueryClient,
+  queryClient = new QueryClient(),
 ) {
   const content = createElement(
     I18nextProvider,
@@ -55,9 +55,7 @@ function dashboard(
     }),
   );
   return renderToStaticMarkup(
-    queryClient
-      ? createElement(QueryClientProvider, { client: queryClient }, content)
-      : content,
+    createElement(QueryClientProvider, { client: queryClient }, content),
   );
 }
 
@@ -98,7 +96,7 @@ it("renders custom V2 pointers with copy and explorer actions and distinguishes 
   }
 });
 
-it("renders the row snapshot, links and exact countdown without a query provider", () => {
+it("renders the row snapshot, links and exact countdown without network requests", () => {
   const fetch = vi.fn();
   vi.stubGlobal("fetch", fetch);
   const html = dashboard(active);
@@ -117,6 +115,49 @@ it("renders the row snapshot, links and exact countdown without a query provider
     expect(zh.dashboard.sites).toHaveProperty(item.key);
   }
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it("prefers verified primary names while keeping address links and address copy targets", () => {
+  const client = new QueryClient();
+  const record = { ...active, blockNumber: "25000000" };
+  const target = dashboardTarget(record, now)!;
+  const maker = "0x1111111111111111111111111111111111111111";
+  const resolver = "0x2222222222222222222222222222222222222222";
+  client.setQueryData(["owner-primary-name", 1, maker], "maker.eth");
+  client.setQueryData(["owner-primary-name", 1, resolver], null);
+  client.setQueryData(dashboardAddressOptions(target, "v2Resolver").queryKey, {
+    address: resolver,
+    blockNumber: target.blockNumber,
+  });
+  client.setQueryData(dashboardAddressOptions(target, "ethAddress").queryKey, {
+    address: maker,
+    blockNumber: target.blockNumber,
+  });
+  try {
+    const html = dashboard(
+      record,
+      {
+        market: {
+          offer: {
+            amount: 1,
+            currency: "WETH",
+            url: "https://opensea.io/",
+            maker,
+          },
+        },
+      },
+      client,
+    );
+    expect(html).toContain(">maker.eth</a>");
+    expect(html).toContain(">morning.eth</a>");
+    expect(html).toContain(">0x2222...2222</a>");
+    expect(html).toContain(">0x1111...1111</a>");
+    expect(html).toContain(`href="https://etherscan.io/address/${maker}"`);
+    expect(html).toContain(`Copy Offer from ${maker}`);
+    expect(html).toContain(`Copy Resolved ETH address ${maker}`);
+  } finally {
+    client.clear();
+  }
 });
 
 it("keeps cached V1 details during verification and replaces them when the owner changes", () => {

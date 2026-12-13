@@ -7,6 +7,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { ensActionUrl, isRenewable } from "../../../utils/ens";
 import type { NameRecord } from "../../../types/ensNames";
+import { Tooltip } from "../../ui/Tooltip";
 
 export function ActionCell({
   record,
@@ -27,19 +28,28 @@ export function ActionCell({
     <div
       className={`flex flex-wrap items-center gap-3 ${inDashboard ? "" : "h-12"}`}
     >
-      <a
-        className="inline-flex items-center gap-1.5 text-sm text-link"
-        href={actionUrl}
-        target="_blank"
-        rel="noopener noreferrer"
+      <Tooltip
+        content={t(
+          renewable
+            ? "table.cell.renew_in_ens_app"
+            : "table.cell.register_in_ens_app",
+        )}
+        zIndex={inDashboard ? 10001 : undefined}
       >
-        {t(renewable ? "table.cell.renew" : "table.cell.register")}
-        <FontAwesomeIcon
-          icon={renewable ? faCalendarPlus : faCartShopping}
-          size="xs"
-          aria-hidden="true"
-        />
-      </a>
+        <a
+          className="inline-flex items-center gap-1.5 text-sm text-link"
+          href={actionUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {t(renewable ? "table.cell.renew" : "table.cell.register")}
+          <FontAwesomeIcon
+            icon={renewable ? faCalendarPlus : faCartShopping}
+            size="xs"
+            aria-hidden="true"
+          />
+        </a>
+      </Tooltip>
       {renewable &&
         onReminder &&
         (record.status === "Grace" ? record.releaseTime : record.expiryTime) >

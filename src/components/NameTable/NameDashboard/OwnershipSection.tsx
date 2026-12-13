@@ -1,17 +1,19 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { NameRecord } from "../../../types/ensNames";
-import { AddressValue, CopyButton } from "./CopyValue";
+import { AddressValue } from "./CopyValue";
 import { DashboardFields } from "./DashboardFields";
 
 export function OwnershipSection({
   record,
   isLoading,
   canViewPortfolio,
+  cached,
 }: {
   record: NameRecord;
   isLoading: boolean;
   canViewPortfolio?: boolean;
+  cached: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -37,31 +39,6 @@ export function OwnershipSection({
               </dd>
             </div>
           )}
-          {record.owner && record.ownerPrimaryName && (
-            <div>
-              <dt className="text-gray-600">{t("table.cell.primary_name")}</dt>
-              <dd>
-                <span className="inline-flex max-w-full items-center gap-1.5 align-middle">
-                  {canViewPortfolio ? (
-                    <Link
-                      to={`/account/${record.owner}`}
-                      className="min-w-0 font-medium text-text-main [overflow-wrap:anywhere] hover:underline"
-                    >
-                      {record.ownerPrimaryName}
-                    </Link>
-                  ) : (
-                    <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
-                      {record.ownerPrimaryName}
-                    </span>
-                  )}
-                  <CopyButton
-                    value={record.ownerPrimaryName}
-                    label={t("table.cell.primary_name")}
-                  />
-                </span>
-              </dd>
-            </div>
-          )}
           <div>
             <dt className="text-gray-600">{t("table.cell.owner_addr")}</dt>
             <dd>
@@ -69,13 +46,15 @@ export function OwnershipSection({
                 <AddressValue
                   value={record.owner}
                   label={t("table.cell.owner_addr")}
+                  primaryName={record.ownerPrimaryName}
+                  cached={cached}
                 />
               ) : (
                 t("common.unknown")
               )}
             </dd>
           </div>
-          {canViewPortfolio && record.owner && !record.ownerPrimaryName && (
+          {canViewPortfolio && record.owner && (
             <div>
               <dt className="sr-only">{t("table.header.owner")}</dt>
               <dd className="col-span-full">

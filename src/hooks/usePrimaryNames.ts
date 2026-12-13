@@ -5,7 +5,7 @@ import { fetchPrimaryName } from "../utils/fetchPrimaryName";
 import type { NameRecord } from "../types/ensNames";
 
 /** Share address-based results between table rows, filters, and pages. */
-export function useOwnerPrimaryNames(addresses: string[]) {
+export function useOwnerPrimaryNames(addresses: string[], enabled = true) {
   const owners = useMemo(
     () =>
       Array.from(
@@ -23,9 +23,11 @@ export function useOwnerPrimaryNames(addresses: string[]) {
     queries: owners.map((address) => ({
       queryKey: ["owner-primary-name", 1, address],
       queryFn: () => fetchPrimaryName(address),
+      enabled,
       staleTime: 1000 * 60 * 5,
       retry: 1,
     })),
+    subscribed: enabled,
   });
 
   return useMemo(() => {

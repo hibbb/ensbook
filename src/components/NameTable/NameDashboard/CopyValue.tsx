@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useTranslation } from "react-i18next";
 import { isAddress } from "viem";
 import { ETHERSCAN_BASE_URL } from "../../../config/env";
+import { useOwnerPrimaryNames } from "../../../hooks/usePrimaryNames";
 import { copyText } from "../../../utils/copyText";
 import { truncateAddress } from "../../../utils/format";
 
@@ -23,10 +24,23 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
 export function AddressValue({
   value,
   label,
+  primaryName,
+  cached = false,
+  showPrimaryName = true,
 }: {
   value: string;
   label: string;
+  primaryName?: string;
+  cached?: boolean;
+  showPrimaryName?: boolean;
 }) {
+  const names = useOwnerPrimaryNames(
+    showPrimaryName ? [value] : [],
+    !cached && !primaryName,
+  );
+  const name = showPrimaryName
+    ? primaryName || names.get(value.toLowerCase())
+    : undefined;
   return (
     <span className="inline-flex min-w-0 max-w-full items-center gap-1.5 align-middle text-xs">
       {isAddress(value, { strict: false }) ? (
@@ -34,10 +48,10 @@ export function AddressValue({
           href={`${ETHERSCAN_BASE_URL}/address/${value}`}
           target="_blank"
           rel="noopener noreferrer"
-          title={value}
-          className="truncate font-mono text-text-main/70 hover:text-link-hover hover:underline"
+          title={name ? `${name} (${value})` : value}
+          className={`truncate text-text-main/70 hover:text-link-hover hover:underline ${name ? "font-medium" : "font-mono"}`}
         >
-          {truncateAddress(value)}
+          {name || truncateAddress(value)}
         </a>
       ) : (
         <span className="font-mono [overflow-wrap:anywhere]">{value}</span>

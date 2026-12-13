@@ -89,7 +89,11 @@ export function MarketSection({
                 <div>
                   <dt className="text-gray-600">{makerLabel}</dt>
                   <dd>
-                    <AddressValue value={quote.maker} label={makerLabel} />
+                    <AddressValue
+                      value={quote.maker}
+                      label={makerLabel}
+                      cached={cached}
+                    />
                   </dd>
                 </div>
               )}
