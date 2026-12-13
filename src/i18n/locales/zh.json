@@ -250,11 +250,40 @@
       "add_to_home": "将 {{label}}.eth 添加到首页"
     }
   },
+  "dashboard": {
+    "title": "{{name}} 信息看板",
+    "failed": "看板显示失败，请收起后重新展开。",
+    "lifecycle": "生命周期",
+    "remaining": "本阶段剩余",
+    "ended": "本阶段已结束",
+    "registration": "当前注册资格",
+    "eligible": "可注册",
+    "ineligible": "暂不可注册",
+    "holder_at_expiry": "到期时持有者",
+    "wrapping": "包装状态",
+    "wrapped": "已包装",
+    "unwrapped": "未包装",
+    "listing": "最低挂单",
+    "offer": "最高出价",
+    "outdated": "更新失败，报价可能已过期",
+    "resources": "相关网站",
+    "sites": {
+      "ENSApp": "注册、续费与管理",
+      "ENSExplorer": "权限与历史记录",
+      "Web3bio": "身份与社交资料",
+      "EtherScan": "NFT 链上记录",
+      "Opensea": "挂单与出价",
+      "Grails": "ENS 名称市场",
+      "LinkETH": "去中心化网站",
+      "DNSRelated": "同名 DNS 域名注册情况"
+    }
+  },
   "market": {
     "bid": "Bid",
     "last_sale": "上次成交",
     "listed": "挂单",
     "no_listing": "暂无挂单",
+    "no_offer": "暂无出价",
     "ago": "前",
     "view_on_opensea": "前往 OpenSea 查看",
     "grace_warning": "交易前需先续费",

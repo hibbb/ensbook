@@ -19,6 +19,7 @@ import ensExplorerIcon from "../assets/lookups/ens-explorer-light.png";
  */
 interface LookupItem {
   key: string;
+  name: string;
   getLabel: (record: NameRecord, t: TFunction) => string;
   icon: string;
   getLink: (record: NameRecord) => string;
@@ -28,6 +29,7 @@ interface LookupItem {
 export const LOOKUP_LINKS: LookupItem[] = [
   {
     key: "ENSApp",
+    name: "ENS App",
     getLabel: (r, t) => t("lookup.ens_app", { label: r.label }),
     icon: ensAppIcon,
     shouldShow: () => true,
@@ -35,6 +37,7 @@ export const LOOKUP_LINKS: LookupItem[] = [
   },
   {
     key: "ENSExplorer",
+    name: "ENS Explorer",
     getLabel: (r, t) => t("lookup.ens_explorer", { label: r.label }),
     icon: ensExplorerIcon,
     shouldShow: () => true,
@@ -43,6 +46,7 @@ export const LOOKUP_LINKS: LookupItem[] = [
   },
   {
     key: "Web3bio",
+    name: "Web3.bio",
     getLabel: (r, t) => t("lookup.web3bio", { label: r.label }),
     icon: web3bioIcon,
     shouldShow: (r) => ensUtils.isRenewable(r.status),
@@ -50,6 +54,7 @@ export const LOOKUP_LINKS: LookupItem[] = [
   },
   {
     key: "EtherScan",
+    name: "Etherscan",
     getLabel: (r, t) => t("lookup.etherscan", { label: r.label }),
     icon: etherscanIcon,
     shouldShow: (r) => !!ensUtils.currentAsset(r),
@@ -62,6 +67,7 @@ export const LOOKUP_LINKS: LookupItem[] = [
   },
   {
     key: "Opensea",
+    name: "OpenSea",
     getLabel: (r, t) => t("lookup.opensea", { label: r.label }),
     icon: openseaIcon,
     shouldShow: (r) => !!ensUtils.currentAsset(r),
@@ -74,6 +80,7 @@ export const LOOKUP_LINKS: LookupItem[] = [
   },
   {
     key: "Grails",
+    name: "Grails",
     getLabel: (r, t) => t("lookup.grails", { label: r.label }),
     icon: grailsIcon,
     shouldShow: (r) => !ensUtils.isAvailable(r.status),
@@ -81,6 +88,7 @@ export const LOOKUP_LINKS: LookupItem[] = [
   },
   {
     key: "LinkETH",
+    name: "ETH.LIMO",
     getLabel: (r, t) => t("lookup.limo", { label: r.label }),
     icon: limoIcon,
     shouldShow: (r) => ensUtils.isActive(r.status),
@@ -88,6 +96,7 @@ export const LOOKUP_LINKS: LookupItem[] = [
   },
   {
     key: "DNSRelated",
+    name: "DNBROWSER",
     getLabel: (r, t) => t("lookup.dns", { label: r.label }),
     icon: dnbrowserIcon,
     shouldShow: () => true,

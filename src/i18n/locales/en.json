@@ -250,11 +250,40 @@
       "add_to_home": "Add {{label}}.eth to Home"
     }
   },
+  "dashboard": {
+    "title": "Dashboard for {{name}}",
+    "failed": "Could not display this dashboard. Close and reopen it to retry.",
+    "lifecycle": "Lifecycle",
+    "remaining": "Time left in stage",
+    "ended": "Stage ended",
+    "registration": "Registration",
+    "eligible": "Open",
+    "ineligible": "Not open",
+    "holder_at_expiry": "Holder at expiry",
+    "wrapping": "Wrapping",
+    "wrapped": "Wrapped",
+    "unwrapped": "Unwrapped",
+    "listing": "Lowest listing",
+    "offer": "Best offer",
+    "outdated": "Update failed. Price may be out of date.",
+    "resources": "Related sites",
+    "sites": {
+      "ENSApp": "Register, renew and manage",
+      "ENSExplorer": "Roles and history",
+      "Web3bio": "Identity and social profiles",
+      "EtherScan": "On-chain NFT records",
+      "Opensea": "Listings and offers",
+      "Grails": "ENS marketplace",
+      "LinkETH": "Decentralized website",
+      "DNSRelated": "Matching DNS registrations"
+    }
+  },
   "market": {
     "bid": "Bid",
     "last_sale": "Last Sale",
     "listed": "List",
     "no_listing": "No Listing",
+    "no_offer": "No offer",
     "ago": "ago",
     "view_on_opensea": "View on OpenSea",
     "grace_warning": "Renew required before trade",

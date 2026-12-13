@@ -52,8 +52,8 @@ export const useMarketData = (record: NameRecord, isVisible: boolean) => {
   const data: SimpleMarketData = {
     listingLoading: listing.isLoading,
     offerLoading: offer.isLoading,
-    listing: listing.data ?? undefined,
-    offer: offer.data ?? undefined,
+    listing: listing.data,
+    offer: offer.data,
     listingUnavailable: listing.isError,
     offerUnavailable: offer.isError,
   };

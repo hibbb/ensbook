@@ -1,6 +1,7 @@
 // src/components/NameTable/index.tsx
 
 import React, { useState, useEffect, useMemo } from "react";
+import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { TableHeader } from "./TableHeader";
 import { TableRow } from "./TableRow";
@@ -59,6 +60,8 @@ interface NameTableProps {
 const NameTableComponent = (props: NameTableProps) => {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   const [currentPage, setCurrentPage] = useState(1);
+  const [expandedName, setExpandedName] = useState<string | null>(null);
+  const { pathname } = useLocation();
   const pageSize = ITEMS_PER_PAGE;
   const { t } = useTranslation();
 
@@ -88,6 +91,16 @@ const NameTableComponent = (props: NameTableProps) => {
 
   const displayRecords = usePrimaryNames(paginatedBasicRecords);
 
+  useEffect(() => setExpandedName(null), [pathname, currentPage]);
+  useEffect(() => {
+    if (
+      expandedName &&
+      !paginatedBasicRecords.some((r) => r.namehash === expandedName)
+    ) {
+      setExpandedName(null);
+    }
+  }, [expandedName, paginatedBasicRecords]);
+
   // Once names are known, keep their rows visible during all background work.
   const showSkeleton = props.isLoading && safeRecords.length === 0;
   const skeletonCount = props.skeletonRows || 8;
@@ -106,7 +119,7 @@ const NameTableComponent = (props: NameTableProps) => {
 
   return (
     <div className="rounded-xl border border-gray-100 relative flex flex-col">
-      <div className="overflow-x-auto lg:overflow-visible rounded-t-xl">
+      <div className="overflow-x-auto lg:overflow-visible rounded-t-xl [container-type:inline-size]">
         <table
           className={`min-w-full border-separate border-spacing-x-0 border-spacing-y-0.5 bg-background [&_td]:p-0 [&_th]:p-0 [&_td>div]:px-2 [&_td>div]:py-2 [&_th>div]:px-2 [&_th>div]:py-3 ${bottomRoundedClass}`}
         >
@@ -139,6 +152,12 @@ const NameTableComponent = (props: NameTableProps) => {
                 <TableRow
                   key={r.namehash}
                   record={r}
+                  expanded={expandedName === r.namehash}
+                  onToggleDashboard={() =>
+                    setExpandedName((current) =>
+                      current === r.namehash ? null : r.namehash,
+                    )
+                  }
                   isLoading={props.loadingLabels?.has(r.label)}
                   isOwnerLoading={props.ownerLoadingLabels?.has(r.label)}
                   index={i + (currentPage - 1) * pageSize}

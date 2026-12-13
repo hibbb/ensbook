@@ -1,12 +1,9 @@
 // src/components/NameTable/cells/StatusCell.tsx
 
 import { useTranslation } from "react-i18next";
-import {
-  PREMIUM_PERIOD_DURATION,
-  STATUS_COLOR_BG,
-  STATUS_COLOR_TEXT,
-} from "../../../config/constants";
+import { STATUS_COLOR_BG, STATUS_COLOR_TEXT } from "../../../config/constants";
 import type { NameRecord } from "../../../types/ensNames";
+import { stageEnd, timeline } from "../timeline";
 import { Tooltip } from "../../ui/Tooltip";
 import { formatDate, formatPremiumUsd } from "../../../utils/format";
 import { estimatePremiumUsd } from "../../../utils/ens";
@@ -44,59 +41,23 @@ export const StatusCell = ({ record, now }: StatusCellProps) => {
       );
     }
 
-    const timePoints = [
-      {
-        label: t("table.cell.reg_time"),
-        time: record.registeredTime,
-        show: !!record.registeredTime,
-      },
-      {
-        label: t("table.cell.exp_time"),
-        time: record.expiryTime,
-        show: !!record.expiryTime,
-      },
-      {
-        label: t("table.cell.release_time"),
-        time: record.releaseTime,
-        show: !!record.releaseTime,
-      },
-      {
-        label: t("table.cell.current_time"),
-        time: now,
-        show: true,
-        isCurrent: true,
-      },
-    ];
-
-    if (record.status === "Premium" && record.releaseTime) {
-      timePoints.push({
-        label: t("table.cell.premium_end"),
-        time: record.releaseTime + PREMIUM_PERIOD_DURATION,
-        show: true,
-      });
-    }
-
-    const sortedPoints = timePoints
-      .filter((p) => p.show && p.time && p.time > 0)
-      .sort((a, b) => (a.time || 0) - (b.time || 0));
-
     return (
       <div className="flex flex-col px-1 py-1 gap-1 min-w-[220px]">
         {record.stale && (
           <div className="text-amber-300">{t("common.query_failed")}</div>
         )}
-        {sortedPoints.map((point) => (
+        {timeline(record, now).map((point) => (
           <div
-            key={point.label}
+            key={point.key}
             className={`flex py-0.5 justify-between items-center gap-4 text-xs ${
-              point.isCurrent
+              point.key === "current_time"
                 ? "text-white font-sans font-semibold border-l-2 border-link pl-2 -ml-2.5"
                 : "text-gray-300 font-sans font-medium"
             }`}
           >
-            <span>{point.label}</span>
+            <span>{t(`table.cell.${point.key}`)}</span>
             <span className="tracking-tight opacity-90 font-mono font-light">
-              {formatDate(point.time || 0)}
+              {formatDate(point.time)}
             </span>
           </div>
         ))}
@@ -118,14 +79,9 @@ export const StatusCell = ({ record, now }: StatusCellProps) => {
   const renderContent = () => {
     if (record.status === "Unknown") return <span>{t("common.unknown")}</span>;
 
+    const end = stageEnd(record);
+    const remaining = end && now ? formatRemainingTime(end - now) : null;
     if (record.status === "Premium") {
-      const remaining =
-        premiumUsd !== null
-          ? formatRemainingTime(
-              record.releaseTime + PREMIUM_PERIOD_DURATION - now,
-            )
-          : "";
-
       return (
         <div className="flex items-center gap-1 font-sans">
           <div className="flex items-center gap-1 text-[11px]">
@@ -133,7 +89,7 @@ export const StatusCell = ({ record, now }: StatusCellProps) => {
               {formatPremiumUsd(premiumUsd, true)}
             </span>
           </div>
-          {remaining && (
+          {premiumUsd !== null && remaining && (
             <>
               <span className="opacity-50 text-[10px]">|</span>
               <span className="font-mono font-light text-[10px] opacity-90">
@@ -145,21 +101,12 @@ export const StatusCell = ({ record, now }: StatusCellProps) => {
       );
     }
 
-    const remainingTime = (() => {
-      if (now === 0) return null;
-      if (record.status === "Active" && record.expiryTime)
-        return formatRemainingTime(record.expiryTime - now);
-      if (record.status === "Grace" && record.releaseTime)
-        return formatRemainingTime(record.releaseTime - now);
-      return null;
-    })();
-
     return (
       <>
         <span>{t(`status.${record.status.toLowerCase()}`)}</span>
-        {remainingTime && (
+        {remaining && (
           <span className="leading-none ml-1.5 font-mono opacity-80 border-l border-current pl-1.5 text-[10px]">
-            {remainingTime}
+            {remaining}
           </span>
         )}
       </>
