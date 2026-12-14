@@ -3,6 +3,16 @@
 所有重要的变更都会记录在此文件中。
 格式遵循 [Conventional Commits](https://www.conventionalcommits.org/)。
 
+## v3.6.1
+
+### <!-- 0 -->🚀 Features
+
+- 优化手机端表格布局与按需加载
+
+### <!-- 1 -->🐛 Bug Fixes
+
+- 调整状态表头间距和看板备注位置
+
 ## v3.6.0
 
 ### <!-- 0 -->🚀 Features
@@ -23,6 +33,7 @@
 ### <!-- 7 -->⚙️ Miscellaneous Tasks
 
 - 收窄私有文件的 Git 忽略规则
+- v3.6.0
 
 ## v3.5.5
 
