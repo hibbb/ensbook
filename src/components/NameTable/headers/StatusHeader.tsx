@@ -24,6 +24,7 @@ import {
 } from "../../../config/constants";
 
 interface StatusHeaderProps {
+  compact?: boolean;
   sortConfig: SortConfig;
   filterConfig: FilterConfig;
   onSort: (field: SortField) => void;
@@ -33,6 +34,7 @@ interface StatusHeaderProps {
 }
 
 export const StatusHeader = ({
+  compact,
   sortConfig,
   filterConfig,
   onSort,
@@ -42,41 +44,69 @@ export const StatusHeader = ({
 }: StatusHeaderProps) => {
   const { t } = useTranslation();
   const totalCount = Object.values(statusCounts).reduce((a, b) => a + b, 0);
+  const hasStatusSort =
+    !!sortConfig.direction &&
+    (sortConfig.field === "registered" || sortConfig.field === "status");
+  const sortButtons = (
+    <>
+      <SortButton
+        field="registered"
+        currentSort={sortConfig}
+        onSort={onSort}
+        defaultIcon={faPersonRunning}
+        ascIcon={faRotateRight}
+        descIcon={faRotateLeft}
+        title={t("table.filter.sort_reg_date")}
+        disabled={disabled}
+        showLabel={compact}
+      />
+      <SortButton
+        field="status"
+        currentSort={sortConfig}
+        onSort={onSort}
+        defaultIcon={faPersonCane}
+        ascIcon={faRotateRight}
+        descIcon={faRotateLeft}
+        title={t("table.filter.sort_expiry_date")}
+        disabled={disabled}
+        showLabel={compact}
+      />
+    </>
+  );
 
   return (
     <ThWrapper>
-      <div className="flex items-center gap-2 whitespace-nowrap">
+      <div
+        className={`flex items-center whitespace-nowrap ${compact ? "gap-1 text-xs" : "gap-2"}`}
+      >
         <span>{t("table.header.status")}</span>
-        <div className="flex items-center gap-1 pl-2 border-l border-gray-300/50">
-          <SortButton
-            field="registered"
-            currentSort={sortConfig}
-            onSort={onSort}
-            defaultIcon={faPersonRunning}
-            ascIcon={faRotateRight}
-            descIcon={faRotateLeft}
-            title={t("table.filter.sort_reg_date")}
-            disabled={disabled}
-          />
-
-          <SortButton
-            field="status"
-            currentSort={sortConfig}
-            onSort={onSort}
-            defaultIcon={faPersonCane}
-            ascIcon={faRotateRight}
-            descIcon={faRotateLeft}
-            title={t("table.filter.sort_expiry_date")}
-            disabled={disabled}
-          />
+        <div
+          className={`flex items-center border-l border-gray-300/50 ${compact ? "pl-1" : "gap-1 pl-2"}`}
+        >
+          {!compact && sortButtons}
 
           <FilterDropdown
-            isActive={filterConfig.statusList.length > 0}
-            title={t("table.filter.filter_status")}
+            compact={compact}
+            isActive={
+              filterConfig.statusList.length > 0 || (!!compact && hasStatusSort)
+            }
+            title={t(
+              compact
+                ? "table.filter.status_options"
+                : "table.filter.filter_status",
+            )}
+            menuWidth={compact ? "w-56" : undefined}
             disabled={disabled}
           >
-            <div
-              className={`px-4 py-2 text-sm cursor-pointer hover:bg-gray-200 flex justify-between items-center transition-colors ${
+            {compact && (
+              <div className="border-b border-table-border pb-1 text-sm">
+                {sortButtons}
+              </div>
+            )}
+            <button
+              type="button"
+              aria-pressed={filterConfig.statusList.length === 0}
+              className={`w-full text-left px-4 py-2 text-sm cursor-pointer hover:bg-gray-200 flex justify-between items-center transition-colors ${
                 filterConfig.statusList.length === 0
                   ? "text-link"
                   : "text-gray-500"
@@ -86,31 +116,34 @@ export const StatusHeader = ({
               }
             >
               <span>{t("table.filter.all_show")}</span>
-              <div className="flex items-center gap-2">
+              <span className="flex items-center gap-2">
                 <span className="text-xs text-gray-400 font-normal">
                   ({totalCount})
                 </span>
                 {filterConfig.statusList.length === 0 && (
                   <FontAwesomeIcon icon={faCheck} />
                 )}
-              </div>
-            </div>
+              </span>
+            </button>
 
             {STATUS_OPTIONS.map((s) => {
               const count = statusCounts[s] || 0;
+              const isSelected = filterConfig.statusList.includes(s);
 
-              if (s === "Unknown" && count === 0) {
+              if (s === "Unknown" && count === 0 && !isSelected) {
                 return null;
               }
 
-              const isSelected = filterConfig.statusList.includes(s);
               const isDisabled = count === 0 && !isSelected;
 
               return (
-                <div
+                <button
                   key={s}
+                  type="button"
+                  aria-pressed={isSelected}
+                  disabled={isDisabled}
                   className={`
-                    px-4 py-2 text-sm flex justify-between items-center transition-colors
+                    w-full text-left px-4 py-2 text-sm flex justify-between items-center transition-colors
                     ${STATUS_COLOR_TEXT[s]}
                     ${
                       isDisabled
@@ -120,7 +153,6 @@ export const StatusHeader = ({
                   `}
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (isDisabled) return;
                     const newList = isSelected
                       ? filterConfig.statusList.filter((i) => i !== s)
                       : [...filterConfig.statusList, s];
@@ -131,15 +163,15 @@ export const StatusHeader = ({
                   }}
                 >
                   <span>{t(`status.${s.toLowerCase()}`)}</span>
-                  <div className="flex items-center gap-2">
+                  <span className="flex items-center gap-2">
                     <span className="text-xs text-gray-400 font-sans font-regular">
                       ({count})
                     </span>
                     {isSelected && (
                       <FontAwesomeIcon icon={faCheck} className="text-link" />
                     )}
-                  </div>
-                </div>
+                  </span>
+                </button>
               );
             })}
           </FilterDropdown>

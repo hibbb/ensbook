@@ -188,6 +188,7 @@
       "sort_owner": "按所有者排序",
       "filter_name": "按备注、长度或版本筛选",
       "filter_status": "按状态筛选",
+      "status_options": "状态排序与筛选",
       "filter_action": "按操作类型筛选",
       "filter_level": "按标记筛选",
       "filter_owner": "按持有者筛选",

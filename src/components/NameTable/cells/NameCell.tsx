@@ -13,6 +13,7 @@ import {
 
 interface NameCellProps {
   record: NameRecord;
+  compact?: boolean;
   showCollectionTags?: boolean;
   onOpenDashboard: MouseEventHandler<HTMLButtonElement>;
 }
@@ -39,6 +40,7 @@ const COLLECTION_BADGES: Record<
 
 export const NameCell = ({
   record,
+  compact,
   showCollectionTags = true,
   onOpenDashboard,
 }: NameCellProps) => {
@@ -47,13 +49,15 @@ export const NameCell = ({
   const fullName = `${record.label}.eth`;
 
   return (
-    <div className="flex h-12 items-center gap-2 whitespace-nowrap">
+    <div
+      className={`flex h-12 items-center whitespace-nowrap ${compact ? "gap-1" : "gap-2"}`}
+    >
       <button
         type="button"
         aria-haspopup="dialog"
         aria-label={t("dashboard.title", { name: fullName })}
         onClick={onOpenDashboard}
-        className="group/name flex min-w-0 items-baseline gap-0.5 rounded text-left focus-visible:outline-link"
+        className={`group/name flex min-w-0 items-baseline gap-0.5 rounded text-left focus-visible:outline-link ${compact ? "py-3" : ""}`}
       >
         <span className="max-w-[120px] truncate font-sans text-base font-medium tracking-tight text-text-main transition-colors group-hover/name:text-link-hover sm:max-w-[200px]">
           {record.label}

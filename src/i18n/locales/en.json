@@ -188,6 +188,7 @@
       "sort_owner": "Sort by Owner",
       "filter_name": "Filter by Memo / Length / Version",
       "filter_status": "Filter by Status",
+      "status_options": "Sort and Filter by Status",
       "filter_action": "Filter by Action",
       "filter_level": "Filter by Marker",
       "filter_owner": "Filter by Owner",

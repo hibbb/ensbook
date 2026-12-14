@@ -14,8 +14,10 @@ import type { NameRecord } from "../../../types/ensNames";
 import { groupDeletionTargets } from "../utils";
 import type { DeleteSelection } from "../types";
 import { Tooltip } from "../../ui/Tooltip";
+import { useTableMenuPosition } from "../hooks/useTableMenuPosition";
 
 interface ControlHeaderProps {
+  compact?: boolean;
   // 模式 A: 批量删除 (Home / Mine)
   onBatchDelete?: (selection: DeleteSelection) => void;
 
@@ -26,6 +28,7 @@ interface ControlHeaderProps {
 }
 
 export const ControlHeader = ({
+  compact,
   onBatchDelete,
   onAddToHome,
   records,
@@ -37,7 +40,7 @@ export const ControlHeader = ({
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const position = useTableMenuPosition(isOpen, containerRef, menuRef);
   const { t } = useTranslation();
 
   useEffect(() => {
@@ -92,17 +95,6 @@ export const ControlHeader = ({
     return null;
   }
 
-  const toggleOpen = () => {
-    if (!isOpen && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      setPosition({
-        top: rect.bottom + 8,
-        left: rect.right,
-      });
-    }
-    setIsOpen(!isOpen);
-  };
-
   const handleItemClick = (selection: DeleteSelection) => {
     onBatchDelete(selection);
     setIsOpen(false);
@@ -119,10 +111,11 @@ export const ControlHeader = ({
       <div className="relative inline-block" ref={containerRef}>
         <Tooltip content={t("table.delete.tooltip")}>
           <button
-            onClick={toggleOpen}
+            type="button"
+            onClick={() => setIsOpen((open) => !open)}
             aria-label={t("table.delete.tooltip")}
             aria-expanded={isOpen}
-            className={`w-6 h-6 flex items-center justify-center rounded-md transition-all duration-200 ${
+            className={`${compact ? "w-7 h-9" : "w-6 h-6"} flex items-center justify-center rounded-md transition-all duration-200 ${
               isOpen
                 ? "bg-red-500 text-white"
                 : "text-red-400 hover:text-red-500 hover:bg-gray-50 cursor-pointer"
@@ -136,12 +129,8 @@ export const ControlHeader = ({
           createPortal(
             <div
               ref={menuRef}
-              className="fixed text-sm bg-white/95 backdrop-blur-xl border border-gray-200/50 rounded-xl shadow-2xl py-2 z-[9999] animate-in fade-in zoom-in duration-150 w-48 origin-top-right overflow-y-auto custom-scrollbar max-h-[60vh]"
-              style={{
-                top: position.top,
-                left: position.left,
-                transform: "translateX(-100%)",
-              }}
+              className="fixed text-sm bg-white/95 backdrop-blur-xl border border-gray-200/50 rounded-xl shadow-2xl py-2 z-[9999] animate-in fade-in zoom-in duration-150 w-48 max-w-[calc(100vw-1rem)] origin-top-right overflow-y-auto custom-scrollbar"
+              style={position}
               onMouseDown={(e) => e.stopPropagation()}
             >
               <div>

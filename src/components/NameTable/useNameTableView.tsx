@@ -32,6 +32,7 @@ export const DEFAULT_FILTER: FilterConfig = {
 export const useNameTableView = (
   records: NameRecord[] | undefined,
   viewStateKey: string,
+  showOwnerMenu: boolean,
 ) => {
   const { t } = useTranslation();
   const view = useSyncExternalStore(
@@ -153,6 +154,7 @@ export const useNameTableView = (
   const { ownerCounts, ownerStats } = useOwnerStats({
     baseRecords,
     passOthers,
+    enabled: showOwnerMenu,
   });
 
   const processedRecords = useMemo(

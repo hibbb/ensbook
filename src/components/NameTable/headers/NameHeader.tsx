@@ -13,6 +13,7 @@ import { FilterDropdown } from "../FilterDropdown";
 import type { SortConfig, SortField, FilterConfig } from "../types";
 
 interface NameHeaderProps {
+  compact?: boolean;
   sortConfig: SortConfig;
   onSort: (field: SortField) => void;
   filterConfig: FilterConfig;
@@ -28,6 +29,7 @@ interface NameHeaderProps {
 }
 
 export const NameHeader = ({
+  compact,
   sortConfig,
   onSort,
   filterConfig,
@@ -60,10 +62,15 @@ export const NameHeader = ({
 
   return (
     <ThWrapper>
-      <div className="flex items-center gap-2 whitespace-nowrap">
+      <div
+        className={`flex items-center whitespace-nowrap ${compact ? "gap-1 text-xs" : "gap-2"}`}
+      >
         <span>{t("table.header.name")}</span>
-        <div className="flex items-center gap-1 pl-2 border-l border-gray-300/50">
+        <div
+          className={`flex items-center border-l border-gray-300/50 ${compact ? "pl-1" : "gap-1 pl-2"}`}
+        >
           <SortButton
+            compact={compact}
             field="label"
             currentSort={sortConfig}
             onSort={onSort}
@@ -75,6 +82,7 @@ export const NameHeader = ({
           />
 
           <FilterDropdown
+            compact={compact}
             isActive={isActive}
             menuWidth="w-48"
             title={t("table.filter.filter_name")}

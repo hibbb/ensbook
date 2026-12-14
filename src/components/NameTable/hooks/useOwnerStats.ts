@@ -8,14 +8,19 @@ import { useOwnerPrimaryNames } from "../../../hooks/usePrimaryNames";
 interface UseOwnerStatsProps {
   baseRecords: NameRecord[];
   passOthers: (r: NameRecord, exclude: string[]) => boolean;
+  enabled: boolean;
 }
+
+const EMPTY_OWNERS = { list: [], stats: { total: 0, displayed: 0 } };
 
 export const useOwnerStats = ({
   baseRecords,
   passOthers,
+  enabled,
 }: UseOwnerStatsProps) => {
   // 1. 计算原始排序列表
   const rawSortedOwners = useMemo(() => {
+    if (!enabled) return EMPTY_OWNERS;
     const ownerMap = new Map<
       string,
       { count: number; label: string; address: string }
@@ -54,13 +59,13 @@ export const useOwnerStats = ({
         displayed: allOwners.slice(0, 50).length,
       },
     };
-  }, [baseRecords, passOthers]);
+  }, [baseRecords, passOthers, enabled]);
 
   const addresses = useMemo(
     () => rawSortedOwners.list.map((owner) => owner.address),
     [rawSortedOwners.list],
   );
-  const resolvedOwnerNames = useOwnerPrimaryNames(addresses);
+  const resolvedOwnerNames = useOwnerPrimaryNames(addresses, enabled);
 
   // 3. 合并最终结果
   const ownerCounts = useMemo(() => {

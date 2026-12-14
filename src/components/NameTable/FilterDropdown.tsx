@@ -6,6 +6,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faFilter } from "@fortawesome/free-solid-svg-icons";
 import { useTranslation } from "react-i18next";
 import { Tooltip } from "../ui/Tooltip";
+import { useTableMenuPosition } from "./hooks/useTableMenuPosition";
 
 interface FilterDropdownProps {
   isActive: boolean;
@@ -14,6 +15,7 @@ interface FilterDropdownProps {
   title?: string;
   disabled?: boolean;
   align?: "start" | "end";
+  compact?: boolean;
 }
 
 export const FilterDropdown = ({
@@ -23,6 +25,7 @@ export const FilterDropdown = ({
   title,
   disabled,
   align = "end",
+  compact,
 }: FilterDropdownProps) => {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -31,7 +34,7 @@ export const FilterDropdown = ({
   // Ref 2: 下拉菜单内容的引用
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const position = useTableMenuPosition(isOpen, triggerRef, menuRef, align);
   const { t } = useTranslation();
 
   const displayTitle = title || t("table.filter.default_title");
@@ -79,42 +82,32 @@ export const FilterDropdown = ({
     };
   }, [isOpen]);
 
-  const toggleOpen = () => {
-    if (disabled) return;
-    if (!isOpen && triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      let left = 0;
-      if (align === "end") {
-        left = rect.right;
-      } else {
-        left = rect.left;
-      }
-      setPosition({
-        top: rect.bottom + 8,
-        left: left,
-      });
-    }
-    setIsOpen(!isOpen);
-  };
+  const trigger = (
+    <button
+      type="button"
+      onClick={() => setIsOpen((open) => !open)}
+      disabled={disabled}
+      aria-label={displayTitle}
+      aria-expanded={isOpen}
+      className={`w-6 h-6 rounded-md flex items-center justify-center transition-all duration-150 ${
+        disabled
+          ? "text-gray-300 cursor-not-allowed"
+          : isActive || isOpen
+            ? "bg-link text-white"
+            : "text-link hover:bg-gray-100"
+      }`}
+    >
+      <FontAwesomeIcon icon={faFilter} size="xs" />
+    </button>
+  );
 
   return (
     <div className="relative inline-block" ref={triggerRef}>
-      <Tooltip content={disabled ? "" : displayTitle}>
-        <button
-          type="button"
-          onClick={toggleOpen}
-          disabled={disabled}
-          className={`w-6 h-6 rounded-md flex items-center justify-center transition-all duration-150 ${
-            disabled
-              ? "text-gray-300 cursor-not-allowed"
-              : isActive || isOpen
-                ? "bg-link text-white"
-                : "text-link hover:bg-gray-100"
-          }`}
-        >
-          <FontAwesomeIcon icon={faFilter} size="xs" />
-        </button>
-      </Tooltip>
+      {compact ? (
+        trigger
+      ) : (
+        <Tooltip content={disabled ? "" : displayTitle}>{trigger}</Tooltip>
+      )}
 
       {isOpen &&
         createPortal(
@@ -123,14 +116,10 @@ export const FilterDropdown = ({
             className={`
               fixed bg-white/95 backdrop-blur-xl border border-gray-200/50 rounded-xl shadow-2xl py-2 z-[9999]
               animate-in fade-in zoom-in duration-150
-              max-h-[60vh] overflow-y-auto custom-scrollbar
+              max-w-[calc(100vw-1rem)] overflow-y-auto custom-scrollbar
               ${menuWidth}
             `}
-            style={{
-              top: position.top,
-              left: position.left,
-              transform: align === "end" ? "translateX(-100%)" : "none",
-            }}
+            style={position}
             onMouseDown={(e) => e.stopPropagation()}
             // UX 优化：移除了外层的 onClick={() => setIsOpen(false)}
             // 这样点击内部选项时，事件冒泡到这里不会触发关闭

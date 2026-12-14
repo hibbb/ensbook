@@ -1,6 +1,12 @@
 // src/components/NameTable/TableRow.tsx
 
-import { useRef, useEffect, useState, type MouseEventHandler } from "react";
+import {
+  useRef,
+  useEffect,
+  useState,
+  type MouseEventHandler,
+  type RefObject,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type { NameRecord } from "../../types/ensNames";
 
@@ -16,6 +22,7 @@ import { ControlCell } from "./cells/ControlCell";
 import { useMarketData } from "../../hooks/useMarketData";
 
 interface TableRowProps {
+  compact: boolean;
   record: NameRecord;
   onOpenDashboard: MouseEventHandler<HTMLButtonElement>;
   isLoading?: boolean;
@@ -30,7 +37,48 @@ interface TableRowProps {
   showCollectionTags?: boolean;
 }
 
+function DesktopMarketCell({
+  rowRef,
+  record,
+  isLoading,
+}: {
+  rowRef: RefObject<HTMLTableRowElement>;
+  record: NameRecord;
+  isLoading: boolean;
+}) {
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsVisible(entry.isIntersecting),
+      { rootMargin: "200px" },
+    );
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [rowRef]);
+
+  const {
+    data,
+    isLoading: isMarketLoading,
+    isPreviousAsset,
+  } = useMarketData(record, isVisible, true);
+
+  return (
+    <td>
+      <MarketCell
+        data={data}
+        isLoading={isVisible && (isLoading || isMarketLoading)}
+        isPreviousAsset={isPreviousAsset}
+        status={record.status}
+      />
+    </td>
+  );
+}
+
 export const TableRow = ({
+  compact,
   record,
   onOpenDashboard,
   isLoading = false,
@@ -57,31 +105,7 @@ export const TableRow = ({
       />
     </div>
   );
-  // 🚀 懒加载逻辑：Intersection Observer
   const rowRef = useRef<HTMLTableRowElement>(null);
-  const [isVisible, setIsVisible] = useState(false);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        setIsVisible(entry.isIntersecting);
-      },
-      { rootMargin: "200px" }, // 提前 200px 触发加载，体验更平滑
-    );
-
-    if (rowRef.current) {
-      observer.observe(rowRef.current);
-    }
-
-    return () => observer.disconnect();
-  }, []);
-
-  // 🚀 将市场数据的获取下放到每一行
-  const {
-    data: marketData,
-    isLoading: isMarketLoading,
-    isPreviousAsset,
-  } = useMarketData(record, isVisible, true);
 
   return (
     <tr
@@ -89,7 +113,7 @@ export const TableRow = ({
       aria-busy={isLoading}
       className="group transition-colors duration-150 last:border-0 bg-table-row hover:bg-cyan-50"
     >
-      <td className="w-14 text-center">
+      <td className="text-center">
         <IndexCell
           index={index}
           level={record.level || 0}
@@ -102,47 +126,54 @@ export const TableRow = ({
       <td>
         <NameCell
           record={record}
+          compact={compact}
           showCollectionTags={showCollectionTags}
           onOpenDashboard={onOpenDashboard}
         />
       </td>
 
       <td>
-        {isLoading ? loadingCell : <StatusCell record={record} now={now} />}
-      </td>
-
-      <td>
-        {isLoading ||
-        (isOwnerLoading && !record.previousOwnership && !record.owner) ? (
-          loadingCell
-        ) : (
-          <OwnerCell record={record} disableLink={isOwnerColumnReadOnly} />
-        )}
-      </td>
-
-      <td>
-        <MarketCell
-          data={marketData}
-          isLoading={isVisible && (isLoading || isMarketLoading)}
-          isPreviousAsset={isPreviousAsset}
-          status={record.status}
-        />
-      </td>
-
-      <td className="text-left">
         {isLoading ? (
           loadingCell
         ) : (
-          <ActionCell record={record} onReminder={onReminder} />
+          <StatusCell compact={compact} record={record} now={now} />
         )}
       </td>
 
-      <td className="text-center">
-        <LookupsCell record={record} />
-      </td>
+      {!compact && (
+        <>
+          <td>
+            {isLoading ||
+            (isOwnerLoading && !record.previousOwnership && !record.owner) ? (
+              loadingCell
+            ) : (
+              <OwnerCell record={record} disableLink={isOwnerColumnReadOnly} />
+            )}
+          </td>
+
+          <DesktopMarketCell
+            rowRef={rowRef}
+            record={record}
+            isLoading={isLoading}
+          />
+
+          <td className="text-left">
+            {isLoading ? (
+              loadingCell
+            ) : (
+              <ActionCell record={record} onReminder={onReminder} />
+            )}
+          </td>
+
+          <td className="text-center">
+            <LookupsCell record={record} />
+          </td>
+        </>
+      )}
 
       <td className="text-center">
         <ControlCell
+          compact={compact}
           record={record}
           onDelete={onDelete}
           onAddToHome={onAddToHome}

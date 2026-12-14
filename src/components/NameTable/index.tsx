@@ -27,6 +27,7 @@ import type {
 import { ITEMS_PER_PAGE } from "../../config/constants";
 
 interface NameTableProps {
+  compact: boolean;
   records: NameRecord[] | undefined | null;
   isLoading: boolean;
   loadingLabels?: ReadonlySet<string>;
@@ -103,7 +104,9 @@ const NameTableComponent = (props: NameTableProps) => {
     return safeRecords.slice(startIndex, startIndex + pageSize);
   }, [safeRecords, currentPage, pageSize]);
 
-  const displayRecords = usePrimaryNames(paginatedBasicRecords);
+  const displayRecords = usePrimaryNames(
+    props.compact ? undefined : paginatedBasicRecords,
+  );
 
   const visibleRecords = displayRecords ?? paginatedBasicRecords;
   const selectedRecord =
@@ -132,6 +135,8 @@ const NameTableComponent = (props: NameTableProps) => {
     ? "[&_tr:last-child_td:first-child]:rounded-bl-xl [&_tr:last-child_td:last-child]:rounded-br-xl"
     : "";
 
+  const { compact } = props;
+
   return (
     <div
       ref={tableRef}
@@ -140,27 +145,32 @@ const NameTableComponent = (props: NameTableProps) => {
     >
       <div className="overflow-x-auto xl:overflow-visible rounded-t-xl">
         <table
-          className={`w-full min-w-[70rem] table-fixed border-separate border-spacing-x-0 border-spacing-y-0.5 bg-background [&_td]:p-0 [&_th]:p-0 [&_td>div]:px-2 [&_td>div]:py-2 [&_th>div]:px-2 [&_th>div]:py-3 ${bottomRoundedClass}`}
+          className={`w-full table-fixed border-separate border-spacing-x-0 border-spacing-y-0.5 bg-background [&_td]:p-0 [&_th]:p-0 [&_td>div]:py-2 ${compact ? "[&_td>div]:px-1 [&_th>div]:px-1 [&_th>div]:py-2" : "min-w-[70rem] [&_td>div]:px-2 [&_th>div]:px-2 [&_th>div]:py-3"} ${bottomRoundedClass}`}
         >
           <colgroup>
-            <col className="w-14" />
+            <col className={compact ? "w-9" : "w-14"} />
             {/* Index */}
             <col />
             {/* Name takes the remaining space. */}
-            <col className="w-44" />
+            <col className={compact ? "w-28" : "w-44"} />
             {/* Status */}
-            <col className="w-40" />
-            {/* Owner */}
-            <col className="w-40" />
-            {/* Market */}
-            <col className="w-28" />
-            {/* Actions */}
-            <col className="w-64" />
-            {/* Lookups */}
-            <col className="w-14" />
+            {!compact && (
+              <>
+                <col className="w-40" />
+                {/* Owner */}
+                <col className="w-40" />
+                {/* Market */}
+                <col className="w-28" />
+                {/* Actions */}
+                <col className="w-64" />
+                {/* Lookups */}
+              </>
+            )}
+            <col className={compact ? "w-9" : "w-14"} />
             {/* Controls */}
           </colgroup>
           <TableHeader
+            compact={compact}
             sortConfig={props.sortConfig}
             onSort={props.onSort}
             filterConfig={props.filterConfig}
@@ -182,12 +192,13 @@ const NameTableComponent = (props: NameTableProps) => {
           <tbody>
             {showSkeleton ? (
               Array.from({ length: skeletonCount }).map((_, i) => (
-                <SkeletonRow key={i} />
+                <SkeletonRow key={i} compact={compact} />
               ))
             ) : safeRecords.length > 0 ? (
               visibleRecords.map((r, i) => (
                 <TableRow
                   key={r.namehash}
+                  compact={compact}
                   record={r}
                   onOpenDashboard={({ currentTarget }) =>
                     setSelection({
@@ -211,7 +222,7 @@ const NameTableComponent = (props: NameTableProps) => {
               ))
             ) : (
               <tr>
-                <td colSpan={8}>
+                <td colSpan={compact ? 4 : 8}>
                   <div className="px-6 py-24 text-center">
                     <div className="text-gray-300 text-4xl mb-3">∅</div>
                     <p className="text-gray-400 text-sm">{t("table.empty")}</p>

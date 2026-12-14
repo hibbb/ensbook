@@ -1,7 +1,7 @@
 import { ReminderModal } from "../ReminderModal";
 // src/components/NameListView/index.tsx
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { NameRecord } from "../../types/ensNames";
@@ -18,6 +18,19 @@ import {
   bulkAddToHome,
   updateDomainMeta,
 } from "../../services/storage/userStore";
+
+// Match the dashboard's Tailwind sm breakpoint.
+const wideTableMedia =
+  typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia("(min-width: 640px)")
+    : undefined;
+
+function subscribeTableLayout(onChange: () => void) {
+  wideTableMedia?.addEventListener("change", onChange);
+  return () => wideTableMedia?.removeEventListener("change", onChange);
+}
+
+const isCompactTable = () => wideTableMedia?.matches === false;
 
 interface NameListViewProps {
   // 1. 数据源
@@ -79,7 +92,8 @@ export const NameListView = ({
   if (historyUnavailable) failureMessages.push(t("common.history_unavailable"));
 
   // 1. 视图状态管理 (传入 viewStateKey)
-  const tableView = useNameTableView(records, viewStateKey);
+  const compact = useSyncExternalStore(subscribeTableLayout, isCompactTable);
+  const tableView = useNameTableView(records, viewStateKey, !compact);
 
   // 2. 交易动作管理
   const [reminder, setReminder] = useState<NameRecord | null>(null);
@@ -129,6 +143,7 @@ export const NameListView = ({
         </div>
       )}
       <NameTable
+        compact={compact}
         // 数据与加载状态
         records={tableView.processedRecords}
         isLoading={isLoading}

@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import type { NameRecord } from "../../types/ensNames";
 
 interface TableHeaderProps {
+  compact: boolean;
   sortConfig: SortConfig;
   onSort: (field: SortField) => void;
   filterConfig: FilterConfig;
@@ -44,6 +45,7 @@ interface TableHeaderProps {
 }
 
 export const TableHeader = ({
+  compact,
   sortConfig,
   onSort,
   filterConfig,
@@ -72,8 +74,9 @@ export const TableHeader = ({
   return (
     <thead className="sticky top-0 z-20 bg-table-header backdrop-blur-sm transition-all duration-300">
       <tr className="text-left">
-        <th className="w-14 text-center rounded-tl-xl">
+        <th className="text-center rounded-tl-xl">
           <IndexHeader
+            compact={compact}
             filterConfig={filterConfig}
             onFilterChange={onFilterChange}
             levelCounts={levelCounts}
@@ -83,6 +86,7 @@ export const TableHeader = ({
 
         <th>
           <NameHeader
+            compact={compact}
             sortConfig={sortConfig}
             onSort={onSort}
             filterConfig={filterConfig}
@@ -94,6 +98,7 @@ export const TableHeader = ({
 
         <th>
           <StatusHeader
+            compact={compact}
             sortConfig={sortConfig}
             filterConfig={filterConfig}
             onSort={onSort}
@@ -103,40 +108,44 @@ export const TableHeader = ({
           />
         </th>
 
-        <th>
-          <OwnerHeader
-            sortConfig={sortConfig}
-            filterConfig={filterConfig}
-            onSort={onSort}
-            onFilterChange={onFilterChange}
-            ownerCounts={ownerCounts}
-            ownerStats={ownerStats}
-            disabled={isControlsDisabled || isOwnerColumnReadOnly}
-          />
-        </th>
+        {!compact && (
+          <>
+            <th>
+              <OwnerHeader
+                sortConfig={sortConfig}
+                filterConfig={filterConfig}
+                onSort={onSort}
+                onFilterChange={onFilterChange}
+                ownerCounts={ownerCounts}
+                ownerStats={ownerStats}
+                disabled={isControlsDisabled || isOwnerColumnReadOnly}
+              />
+            </th>
 
-        <th>
-          <ThWrapper>{t("table.header.market")}</ThWrapper>
-        </th>
+            <th>
+              <ThWrapper>{t("table.header.market")}</ThWrapper>
+            </th>
 
-        <th>
-          <ActionHeader
-            filterConfig={filterConfig}
-            onFilterChange={onFilterChange}
-            actionCounts={actionCounts}
-            disabled={isControlsDisabled}
-          />
-        </th>
+            <th>
+              <ActionHeader
+                filterConfig={filterConfig}
+                onFilterChange={onFilterChange}
+                actionCounts={actionCounts}
+                disabled={isControlsDisabled}
+              />
+            </th>
 
-        <th>
-          <ThWrapper>{t("table.header.info")}</ThWrapper>
-        </th>
+            <th>
+              <ThWrapper>{t("table.header.info")}</ThWrapper>
+            </th>
+          </>
+        )}
 
-        <th className="text-center w-14 relative rounded-tr-xl">
-          {/* 使用统一的 ControlHeader */}
+        <th className="text-center relative rounded-tr-xl">
           <ControlHeader
+            compact={compact}
             onBatchDelete={onBatchDelete}
-            onAddToHome={!!onAddToHome} // 转换为布尔值，仅用于判断模式
+            onAddToHome={!!onAddToHome}
             records={records}
           />
         </th>

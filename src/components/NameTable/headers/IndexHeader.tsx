@@ -9,6 +9,7 @@ import { LEVEL_OPTIONS } from "../types";
 import type { FilterConfig } from "../types";
 
 interface IndexHeaderProps {
+  compact?: boolean;
   filterConfig: FilterConfig;
   onFilterChange: (config: FilterConfig) => void;
   levelCounts: Record<number, number>;
@@ -16,6 +17,7 @@ interface IndexHeaderProps {
 }
 
 export const IndexHeader = ({
+  compact,
   filterConfig,
   onFilterChange,
   levelCounts,
@@ -27,6 +29,7 @@ export const IndexHeader = ({
   return (
     <ThWrapper className="justify-center">
       <FilterDropdown
+        compact={compact}
         isActive={levelList.length > 0}
         title={t("table.filter.filter_level")}
         menuWidth="w-40"

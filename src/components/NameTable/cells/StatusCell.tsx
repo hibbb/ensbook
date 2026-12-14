@@ -20,9 +20,10 @@ const formatRemainingTime = (seconds: number) => {
 interface StatusCellProps {
   record: NameRecord;
   now: number;
+  compact?: boolean;
 }
 
-export const StatusCell = ({ record, now }: StatusCellProps) => {
+export const StatusCell = ({ record, now, compact }: StatusCellProps) => {
   const { t } = useTranslation();
   const bgClass = STATUS_COLOR_BG[record.status] || "bg-gray-50";
   const textClass = STATUS_COLOR_TEXT[record.status] || "text-text-main";
@@ -83,7 +84,9 @@ export const StatusCell = ({ record, now }: StatusCellProps) => {
     const remaining = end && now ? formatRemainingTime(end - now) : null;
     if (record.status === "Premium") {
       return (
-        <div className="flex items-center gap-1 font-sans">
+        <div
+          className={`flex items-center gap-1 font-sans ${compact ? "flex-wrap" : ""}`}
+        >
           <div className="flex items-center gap-1 text-[11px]">
             <span className="font-mono">
               {formatPremiumUsd(premiumUsd, true)}
@@ -117,7 +120,7 @@ export const StatusCell = ({ record, now }: StatusCellProps) => {
     <div className="h-12 flex flex-col justify-center items-start">
       <Tooltip content={getTooltipContent()}>
         <div
-          className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs uppercase tracking-wide cursor-default transition-opacity hover:opacity-90 ${statusClass}`}
+          className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs uppercase cursor-default transition-opacity hover:opacity-90 ${compact ? "max-w-full flex-wrap" : "tracking-wide"} ${statusClass}`}
         >
           {renderContent()}
         </div>

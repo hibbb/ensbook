@@ -14,6 +14,8 @@ interface SortButtonProps {
   descIcon: IconDefinition;
   title?: string;
   disabled?: boolean;
+  compact?: boolean;
+  showLabel?: boolean;
 }
 
 export const SortButton = ({
@@ -25,14 +27,17 @@ export const SortButton = ({
   descIcon,
   title,
   disabled,
+  compact,
+  showLabel,
 }: SortButtonProps) => {
   const isActive =
     currentSort.field === field && currentSort.direction !== null;
   const isAsc = isActive && currentSort.direction === "asc";
   const isDesc = isActive && currentSort.direction === "desc";
 
-  const buttonBaseClass =
-    "w-6 h-6 flex items-center justify-center rounded-md transition-all";
+  const sizeClass = showLabel
+    ? "min-h-10 w-full justify-between gap-2 px-4 text-left"
+    : "w-6 h-6 justify-center";
 
   let stateClass = "";
   if (disabled) {
@@ -45,10 +50,14 @@ export const SortButton = ({
 
   const buttonContent = (
     <button
+      type="button"
       onClick={() => !disabled && onSort(field)}
       disabled={disabled}
-      className={`${buttonBaseClass} ${stateClass}`}
+      aria-label={title}
+      aria-pressed={isActive}
+      className={`flex items-center rounded-md transition-all ${sizeClass} ${stateClass}`}
     >
+      {showLabel && title}
       <FontAwesomeIcon
         icon={isAsc ? ascIcon : isDesc ? descIcon : defaultIcon}
         size="sm"
@@ -56,7 +65,7 @@ export const SortButton = ({
     </button>
   );
 
-  if (title && !disabled) {
+  if (title && !disabled && !compact && !showLabel) {
     return <Tooltip content={title}>{buttonContent}</Tooltip>;
   }
 

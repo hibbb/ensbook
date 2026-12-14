@@ -7,6 +7,7 @@ import { Tooltip } from "../../ui/Tooltip";
 import type { NameRecord } from "../../../types/ensNames";
 
 interface ControlCellProps {
+  compact?: boolean;
   record: NameRecord;
   onDelete?: (record: NameRecord) => void;
   inDashboard?: boolean;
@@ -14,6 +15,7 @@ interface ControlCellProps {
 }
 
 export const ControlCell = ({
+  compact,
   record,
   onDelete,
   onAddToHome,
@@ -44,7 +46,7 @@ export const ControlCell = ({
         e.stopPropagation();
         action(record);
       }}
-      className={`inline-flex items-center gap-1 text-xs transition-all duration-200 active:scale-95 ${color}`}
+      className={`inline-flex items-center gap-1 text-xs transition-all duration-200 active:scale-95 ${compact ? "h-11 w-full justify-center" : ""} ${color}`}
     >
       <FontAwesomeIcon icon={onDelete ? faXmark : faPlus} size="sm" />
       {inDashboard && label}
