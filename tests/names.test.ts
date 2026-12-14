@@ -587,3 +587,82 @@ it("keeps valid emoji joiners and skips malformed input without losing other nam
     log.mockRestore();
   }
 });
+
+it.each(["Available", "Released", "Premium"] as const)(
+  "does not reuse %s as a current registration result after a partial RPC failure",
+  async (status) => {
+    const prior = record("alpha", {
+      blockNumber: "6",
+      status,
+      v2State: "absent",
+      registrationEligibility: "eligible",
+    });
+    mock.rpc.mockResolvedValueOnce([
+      { status: "failure" },
+      { status: "success", result: 0n },
+      {
+        status: "success",
+        result: { status: 0, expiry: 0n, latestOwner: zeroAddress },
+      },
+      { status: "success", result: 0n },
+    ]);
+    const current = await fetchNameRecordsRPC(["alpha", "bravo"]);
+    const [failed, fresh] = retainFailedSnapshots(current, [prior], new Map());
+    const history = { v1: { registeredTime: 1, expiryTime: 2 } };
+    const row = enrichHistory(failed, history);
+    expect(row).toMatchObject({
+      status: "Unknown",
+      registrationEligibility: "unknown",
+      stale: true,
+    });
+    expect(ensActionUrl(row)).toBeNull();
+    expect(prior.status).toBe(status);
+    const sort = { field: null, direction: null };
+    for (const filter of [
+      restoreFilterConfig({ statusList: ["Available", "Released", "Premium"] }),
+      restoreFilterConfig({ actionType: "register" }),
+    ]) {
+      expect(processNameRecords([row, fresh], sort, filter)).toEqual([fresh]);
+    }
+    const [recovered] = retainFailedSnapshots(
+      [{ ...prior, blockNumber: "8" }],
+      [failed],
+      new Map(),
+    );
+    expect(ensActionUrl(recovered)).toBe(
+      "https://app.ens.domains/register/alpha.eth",
+    );
+  },
+);
+
+it("displays provisional owners but excludes them from all owner-filtered deletion groups", () => {
+  const owner = graceHolder;
+  const pending = record("pending", {
+    blockNumber: "8",
+    previousOwnership: { owner, blockNumber: "7", v1WrapperState: "wrapped" },
+  });
+  const fresh = record("fresh", { owner, blockNumber: "8", protocol: "v2" });
+  const stale = record("stale", { owner, blockNumber: "7", stale: true });
+  const filter = restoreFilterConfig({ ownerList: [owner] });
+  const sort = { field: null, direction: null };
+  const visible = processNameRecords([fresh, pending, stale], sort, filter);
+  expect(visible).toEqual([fresh, pending, stale]);
+  const groups = groupDeletionTargets(visible, filter.ownerList);
+  expect([...groups.protocol]).toEqual([["v2", ["fresh"]]]);
+  expect([...groups.status]).toEqual([["Active", ["fresh"]]]);
+  expect([...groups.length]).toEqual([[5, ["fresh"]]]);
+  expect(groupDeletionTargets(visible, []).protocol.get("v1")).toEqual([
+    "pending",
+  ]);
+  const confirmed = { ...pending, owner, previousOwnership: undefined };
+  expect(
+    groupDeletionTargets([confirmed], filter.ownerList).protocol.get("v1"),
+  ).toEqual(["pending"]);
+  const transferred = {
+    ...confirmed,
+    owner: "0x0000000000000000000000000000000000000002",
+  };
+  expect(
+    groupDeletionTargets([transferred], filter.ownerList).length.size,
+  ).toBe(0);
+});

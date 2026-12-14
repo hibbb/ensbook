@@ -25,6 +25,7 @@ interface ControlHeaderProps {
   onAddToHome?: boolean; // 这里只需要知道是否存在这个意图，不需要传函数
 
   records: NameRecord[];
+  ownerList: readonly string[];
 }
 
 export const ControlHeader = ({
@@ -32,10 +33,11 @@ export const ControlHeader = ({
   onBatchDelete,
   onAddToHome,
   records,
+  ownerList,
 }: ControlHeaderProps) => {
   const groups = useMemo(
-    () => (onBatchDelete ? groupDeletionTargets(records) : null),
-    [onBatchDelete, records],
+    () => (onBatchDelete ? groupDeletionTargets(records, ownerList) : null),
+    [onBatchDelete, records, ownerList],
   );
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);

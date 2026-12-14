@@ -144,6 +144,7 @@ export const TableHeader = ({
         <th className="text-center relative rounded-tr-xl">
           <ControlHeader
             compact={compact}
+            ownerList={filterConfig.ownerList}
             onBatchDelete={onBatchDelete}
             onAddToHome={!!onAddToHome}
             records={records}

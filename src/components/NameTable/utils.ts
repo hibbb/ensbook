@@ -148,11 +148,26 @@ export function restoreFilterConfig(
   };
 }
 
-export function groupDeletionTargets(records: NameRecord[]) {
+export function groupDeletionTargets(
+  records: NameRecord[],
+  ownerList: readonly string[] = [],
+) {
   const status = new Map<string, string[]>();
   const length = new Map<number, string[]>();
   const protocol = new Map<NameRecord["protocol"], string[]>();
   for (const record of records) {
+    // A display fallback must never authorize an owner-filtered deletion.
+    if (
+      ownerList.length &&
+      (record.stale ||
+        record.isPlaceholder ||
+        record.dataSource !== "rpc" ||
+        !record.blockNumber ||
+        !record.owner ||
+        !ownerList.includes(record.owner.toLowerCase()))
+    )
+      continue;
+
     if (record.dataSource !== "local" && !record.stale) {
       if (!status.has(record.status)) status.set(record.status, []);
       status.get(record.status)!.push(record.label);

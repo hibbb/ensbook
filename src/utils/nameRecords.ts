@@ -6,6 +6,7 @@ import type { NameOwnership } from "../services/rpc/fetchNameRecords";
 import { MAINNET_CONTRACTS } from "../config/contracts";
 import { GRACE_PERIOD_DURATION } from "../config/constants";
 import { lifecycle } from "./lifecycle";
+import { isRenewable } from "./ens";
 import { labelLength } from "./labels";
 
 /** Local identity and metadata are available before any network request. */
@@ -145,11 +146,14 @@ export function previousNameOwnership(
 export function collectSnapshot(
   latest: Map<string, NameRecord>,
   record: NameRecord,
+  purpose: "confirmed" | "placeholder" = "confirmed",
 ) {
   if (
     record.dataSource !== "rpc" ||
     !record.blockNumber ||
-    (record.stale && record.status === "Unknown")
+    // A failed row is not a confirmed fallback, but must block older
+    // registration results when combining placeholders from multiple lists.
+    (purpose === "confirmed" && record.stale && record.status === "Unknown")
   )
     return;
   const previous = latest.get(record.label);
@@ -162,6 +166,16 @@ export function collectSnapshot(
   }
 }
 
+/** Keep the last holding for display, never a stale registration opportunity. */
+export function staleSnapshot(record: NameRecord): NameRecord {
+  return {
+    ...record,
+    stale: true,
+    status: isRenewable(record.status) ? record.status : "Unknown",
+    registrationEligibility: "unknown",
+  };
+}
+
 export function retainFailedSnapshots(
   current: NameRecord[],
   previous: NameRecord[],
@@ -170,7 +184,7 @@ export function retainFailedSnapshots(
   const latest = new Map(cached);
   for (const record of previous) collectSnapshot(latest, record);
   return current.map((record) => {
-    const last = record.stale && latest.get(record.label);
-    return last ? { ...last, stale: true } : record;
+    if (!record.stale) return record;
+    return staleSnapshot(latest.get(record.label) ?? record);
   });
 }

@@ -25,6 +25,7 @@ import {
 import {
   createNameRecord,
   retainFailedSnapshots,
+  staleSnapshot,
   collectSnapshot,
   enrichHistory,
   previousNameOwnership,
@@ -64,7 +65,13 @@ function useRecords(input: string[], scope: string[]) {
     for (const query of queries) {
       const data = query.state.data as NameRecord[] | undefined;
       data?.forEach((record) => {
-        if (wanted.has(record.label)) collectSnapshot(records, record);
+        if (!wanted.has(record.label)) return;
+        // A failed refetch leaves the last successful data in the query cache.
+        collectSnapshot(
+          records,
+          query.state.status === "error" ? staleSnapshot(record) : record,
+          "placeholder",
+        );
       });
     }
     return records;
@@ -87,7 +94,7 @@ function useRecords(input: string[], scope: string[]) {
   }, [labels, queryClient]);
 
   const key = [...scope, labels, ENS_RECORDS_QUERY_VERSION];
-  const rpc = useQuery({
+  const rpc = useQuery<NameRecord[]>({
     queryKey: key,
     queryFn: async ({ signal }) => {
       const records = await fetchNameRecordsRPC(labels);
@@ -102,12 +109,9 @@ function useRecords(input: string[], scope: string[]) {
     retry: 1,
     staleTime: 1000 * 30,
     refetchInterval: 1000 * 30,
-    placeholderData: (previousData) => {
-      const matches = new Map(
-        previousData?.map((record) => [record.label, record]),
-      );
-      cachedRecords.forEach((record) => collectSnapshot(matches, record));
-      const records = labels.flatMap((label) => matches.get(label) || []);
+    placeholderData: () => {
+      // The cache scan already includes the previous list and its error state.
+      const records = labels.flatMap((label) => cachedRecords.get(label) || []);
       return records.length ? records : undefined;
     },
   });
@@ -224,7 +228,8 @@ function useRecords(input: string[], scope: string[]) {
   );
   const data = useMemo(() => {
     return labels.map((label) => {
-      const base = records.get(label) || createNameRecord(label);
+      const snapshot = records.get(label) || createNameRecord(label);
+      const base = rpc.isError ? staleSnapshot(snapshot) : snapshot;
       const owner = currentOwners.get(label);
       const record = enrichHistory(
         owner
@@ -240,7 +245,7 @@ function useRecords(input: string[], scope: string[]) {
       // Edits made while a request is in flight remain authoritative locally.
       return {
         ...record,
-        stale: record.stale || rpc.isError,
+        isPlaceholder: rpc.isPlaceholderData,
         previousOwnership:
           !owner && ownership.isFetching && !rpc.isError
             ? previousNameOwnership(record, previousOwners.get(label))
@@ -253,6 +258,7 @@ function useRecords(input: string[], scope: string[]) {
     labels,
     records,
     rpc.isError,
+    rpc.isPlaceholderData,
     history.data,
     currentOwners,
     previousOwners,

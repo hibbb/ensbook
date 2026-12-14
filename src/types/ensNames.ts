@@ -18,6 +18,8 @@ export interface NameRecord {
   status: "Active" | "Grace" | "Premium" | "Released" | "Available" | "Unknown";
   /** Latest RPC read failed; displayed facts may be from an earlier block. */
   stale?: boolean;
+  /** Snapshot borrowed from another list while the current query is pending. */
+  isPlaceholder?: boolean;
   /** Current registration eligibility, separate from lifecycle/history. */
   registrationEligibility: "eligible" | "ineligible" | "unknown";
   /** Protocol currently authoritative for this name. */
