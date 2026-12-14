@@ -25,3 +25,6 @@ dist-ssr
 
 # Private files and directories whose names start with local.
 local.*
+
+# Local Codex instructions
+/AGENTS.md
