@@ -19,6 +19,9 @@ import { fetchDashboardAddress } from "../src/services/rpc/fetchDashboardAddress
 import { createNameRecord } from "../src/utils/nameRecords";
 import type { NameRecord } from "../src/types/ensNames";
 
+// QueryObserver only installs refresh timers in browser mode.
+vi.hoisted(() => vi.stubGlobal("window", {}));
+
 const now = 2_000_000_000;
 const owner = "0x1234567890123456789012345678901234567890";
 const other = "0x2222222222222222222222222222222222222222";
@@ -255,4 +258,118 @@ it("keeps CCIP callback verification on the same block and deadline", async () =
   expect(JSON.parse(callback[1].body).params[1]).toBe(
     JSON.parse(first[1].body).params[1],
   );
+});
+
+it("refreshes a mounted dashboard at the cache deadline using the latest table block", async () => {
+  vi.useFakeTimers();
+  const client = new QueryClient();
+  const fetch = vi.fn().mockResolvedValueOnce(rpc(resolved(other)));
+  vi.stubGlobal("fetch", fetch);
+  const options = (blockNumber: string) =>
+    dashboardAddressOptions({ ...target, blockNumber }, "ethAddress");
+  const first = options(target.blockNumber);
+  client.setQueryData(first.queryKey, {
+    address: owner,
+    blockNumber: target.blockNumber,
+  });
+  await vi.advanceTimersByTimeAsync(90_000);
+  const observer = new QueryObserver(client, first);
+  const close = observer.subscribe(() => {});
+  try {
+    observer.setOptions(options("25000001"));
+    await vi.advanceTimersByTimeAsync(29_999);
+    observer.setOptions(options("25000002"));
+    expect(fetch).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_001);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetch.mock.calls[0][1].body).params[1]).toBe("0x17d7842");
+    expect(observer.getCurrentResult().data).toMatchObject({
+      address: other,
+      blockNumber: "25000002",
+    });
+    await vi.advanceTimersByTimeAsync(240_000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  } finally {
+    close();
+    client.clear();
+  }
+});
+
+it("backs off a failed V2 refresh and retries against the latest block while mounted", async () => {
+  vi.useFakeTimers();
+  const client = new QueryClient();
+  const fetch = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("RPC unavailable"))
+    .mockResolvedValueOnce(rpc(word(zeroAddress)));
+  vi.stubGlobal("fetch", fetch);
+  const options = (blockNumber: string) =>
+    dashboardAddressOptions(
+      dashboardTarget({ ...v2, blockNumber }, now)!,
+      "v2Resolver",
+    );
+  const first = options("25000000");
+  client.setQueryData(first.queryKey, {
+    address: owner,
+    blockNumber: "25000000",
+  });
+  const observer = new QueryObserver(client, first);
+  const close = observer.subscribe(() => {});
+  try {
+    // The snapshot expired while this block was still current.
+    await vi.advanceTimersByTimeAsync(130_000);
+    expect(fetch).not.toHaveBeenCalled();
+    observer.setOptions(options("25000001"));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(observer.getCurrentResult()).toMatchObject({
+      isError: true,
+      data: { address: owner, blockNumber: "25000000" },
+    });
+    observer.setOptions(options("25000002"));
+    await vi.advanceTimersByTimeAsync(119_999);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetch.mock.calls[1][1].body).params[1]).toBe("0x17d7842");
+    expect(observer.getCurrentResult()).toMatchObject({
+      isError: false,
+      data: { address: null, blockNumber: "25000002" },
+    });
+  } finally {
+    close();
+    client.clear();
+  }
+});
+
+it("stops automatic address reads for provisional ownership and after closing", async () => {
+  vi.useFakeTimers();
+  const client = new QueryClient();
+  const fetch = vi.fn().mockResolvedValueOnce(rpc(word(other)));
+  vi.stubGlobal("fetch", fetch);
+  const options = dashboardAddressOptions(target, "manager");
+  client.setQueryData(options.queryKey, {
+    address: owner,
+    blockNumber: "24999999",
+  });
+  const observer = new QueryObserver(client, options);
+  const close = observer.subscribe(() => {});
+  try {
+    observer.setOptions({ ...options, enabled: false });
+    await vi.advanceTimersByTimeAsync(130_000);
+    expect(fetch).not.toHaveBeenCalled();
+    observer.setOptions(options);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(observer.getCurrentResult().data?.address).toBe(other);
+    observer.setOptions(
+      dashboardAddressOptions(
+        { ...target, blockNumber: "25000001" },
+        "manager",
+      ),
+    );
+    close();
+    await vi.advanceTimersByTimeAsync(130_000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  } finally {
+    client.clear();
+  }
 });

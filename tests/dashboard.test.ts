@@ -339,3 +339,44 @@ it("avoids invalid dates and fabricated deadlines when data is incomplete", () =
   expect(timeline(invalid, now)).toEqual([{ key: "current_time", time: now }]);
   expect(dashboard(invalid)).not.toContain("Time left in stage");
 });
+
+it("marks cached configuration fields individually and restores copy only after confirmation", () => {
+  const client = new QueryClient();
+  const record = { ...active, blockNumber: "25000001" };
+  const target = dashboardTarget(record, now)!;
+  const old = "0x1111111111111111111111111111111111111111";
+  const current = "0x2222222222222222222222222222222222222222";
+  const eth = dashboardAddressOptions(target, "ethAddress").queryKey;
+  const resolver = dashboardAddressOptions(target, "v2Resolver").queryKey;
+  const registry = dashboardAddressOptions(target, "subregistry").queryKey;
+  try {
+    client.setQueryData(eth, { address: old, blockNumber: "25000000" });
+    client.setQueryData(resolver, {
+      address: current,
+      blockNumber: target.blockNumber,
+    });
+    client.setQueryData(registry, { address: null, blockNumber: "25000000" });
+    const cached = dashboard(record, {}, client);
+    expect(cached).toContain(old);
+    expect(cached).not.toContain(`Copy Resolved ETH address ${old}`);
+    expect(cached).toContain(`Copy V2 resolver contract ${current}`);
+    expect(cached.split(en.dashboard.cached_value)).toHaveLength(3);
+    client.setQueryData(eth, {
+      address: current,
+      blockNumber: target.blockNumber,
+    });
+    client.setQueryData(registry, {
+      address: null,
+      blockNumber: target.blockNumber,
+    });
+    const refreshed = dashboard(record, {}, client);
+    expect(refreshed).not.toContain(old);
+    expect(refreshed).not.toContain(en.dashboard.cached_value);
+    expect(refreshed).toContain(`Copy Resolved ETH address ${current}`);
+    expect(
+      dashboard({ ...record, isPlaceholder: true }, {}, client),
+    ).not.toContain(`Copy Resolved ETH address ${current}`);
+  } finally {
+    client.clear();
+  }
+});

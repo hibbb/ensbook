@@ -282,6 +282,7 @@
     "error": "Lookup failed",
     "stale": "Update failed. Showing previous result.",
     "cached_details": "Showing cached details while verifying ownership.",
+    "cached_value": "Cached",
     "retry": "Retry {{label}}",
     "failed": "Could not display this dashboard. Close and reopen it to retry.",
     "lifecycle": "Lifecycle",

@@ -11,6 +11,8 @@ import {
 } from "../services/rpc/fetchDashboardAddress";
 import { fetchDashboardContract } from "../services/rpc/fetchDashboardContract";
 
+const ADDRESS_CACHE_MS = 120_000;
+
 export function dashboardTarget(
   record: NameRecord,
   now: number,
@@ -81,7 +83,22 @@ export function dashboardAddressOptions(
       query.state.status === "error" ||
       query.state.data?.classification === "unverified"
         ? 0
-        : 120_000,
+        : ADDRESS_CACHE_MS,
+    refetchInterval: ({ state }) => {
+      if (state.fetchStatus !== "idle") return false;
+      if (
+        state.status === "error" ||
+        state.data?.classification === "unverified"
+      )
+        return ADDRESS_CACHE_MS;
+      if (!state.data || state.data.blockNumber === target.blockNumber)
+        return false;
+      // Changing blocks must not restart the two-minute cache window.
+      return Math.max(
+        1000,
+        state.dataUpdatedAt + ADDRESS_CACHE_MS - Date.now(),
+      );
+    },
     gcTime: 900_000,
     retry: false,
   });

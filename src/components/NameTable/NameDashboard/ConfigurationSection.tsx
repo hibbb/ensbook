@@ -38,8 +38,14 @@ export function ConfigurationSection({
         {queries.map((query, index) => {
           const field = target.fields[index];
           const label = t(`dashboard.${field}`);
-          const value = query.data?.address;
-          const classification = query.data?.classification;
+          const data = query.data;
+          const fromCache =
+            !!data &&
+            (cached ||
+              query.isError ||
+              data.blockNumber !== target.blockNumber);
+          const value = data?.address;
+          const classification = data?.classification;
           const unverified = classification === "unverified";
           const sameOwner =
             field === "manager" && value && isAddressEqual(target.owner, value);
@@ -52,6 +58,11 @@ export function ConfigurationSection({
             <div key={field} className="min-w-0" aria-busy={query.isFetching}>
               <dt className="text-gray-600">
                 {label}
+                {fromCache && (
+                  <span className="ml-1 text-xs text-amber-800">
+                    {t("dashboard.cached_value")}
+                  </span>
+                )}
                 {detail && (
                   <span
                     className={`block text-xs leading-4 ${unverified ? "text-amber-800" : "text-gray-500"}`}
@@ -79,7 +90,8 @@ export function ConfigurationSection({
                   <AddressValue
                     label={label}
                     value={value}
-                    cached={cached}
+                    cached={fromCache}
+                    showCopy={!fromCache}
                     showPrimaryName={field !== "ethAddress"}
                   />
                 )}

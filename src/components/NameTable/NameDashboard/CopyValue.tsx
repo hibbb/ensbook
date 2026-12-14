@@ -26,12 +26,14 @@ export function AddressValue({
   label,
   primaryName,
   cached = false,
+  showCopy = true,
   showPrimaryName = true,
 }: {
   value: string;
   label: string;
   primaryName?: string;
   cached?: boolean;
+  showCopy?: boolean;
   showPrimaryName?: boolean;
 }) {
   const names = useOwnerPrimaryNames(
@@ -56,7 +58,7 @@ export function AddressValue({
       ) : (
         <span className="font-mono [overflow-wrap:anywhere]">{value}</span>
       )}
-      <CopyButton value={value} label={label} />
+      {showCopy && <CopyButton value={value} label={label} />}
     </span>
   );
 }

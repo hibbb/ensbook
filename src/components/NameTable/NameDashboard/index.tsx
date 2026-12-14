@@ -180,7 +180,10 @@ export function DashboardContent({
               />
             )}
             {target && (
-              <ConfigurationSection target={target} cached={!!previous} />
+              <ConfigurationSection
+                target={target}
+                cached={!!previous || !!record.isPlaceholder}
+              />
             )}
           </div>
         )}
