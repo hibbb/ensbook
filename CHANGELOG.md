@@ -3,6 +3,18 @@
 所有重要的变更都会记录在此文件中。
 格式遵循 [Conventional Commits](https://www.conventionalcommits.org/)。
 
+## v3.6.2
+
+### <!-- 1 -->🐛 Bug Fixes
+
+- 保留冲突的历史元数据并隔离批量添加中的无效名称
+- 避免旧缓存误判注册状态和按所有者筛选时误删名称
+- 自动刷新信息看板的管理与解析地址并防止复制旧地址
+
+### <!-- 7 -->⚙️ Miscellaneous Tasks
+
+- 忽略根目录的 AGENTS.md
+
 ## v3.6.1
 
 ### <!-- 0 -->🚀 Features
@@ -12,6 +24,10 @@
 ### <!-- 1 -->🐛 Bug Fixes
 
 - 调整状态表头间距和看板备注位置
+
+### <!-- 7 -->⚙️ Miscellaneous Tasks
+
+- v3.6.1
 
 ## v3.6.0
 
