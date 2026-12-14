@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 
 import {
   getBackupData,
+  getRawUserData,
   importUserData,
   resetUserCustomData,
 } from "../../services/storage/userStore";
@@ -20,6 +21,24 @@ import type { EnsBookBackup } from "../../types/backup";
 
 interface DataBackupViewProps {
   onClose: () => void;
+}
+
+function download(text: string, kind: "backup" | "recovery") {
+  const backup = kind === "backup";
+  const blob = new Blob([text], {
+    type: backup ? "application/json" : "text/plain",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  try {
+    a.href = url;
+    a.download = `ensbook-${kind}-${new Date().toISOString().slice(0, 10)}.${backup ? "json" : "txt"}`;
+    document.body.appendChild(a);
+    a.click();
+  } finally {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 }
 
 export const DataBackupView = ({ onClose }: DataBackupViewProps) => {
@@ -31,33 +50,30 @@ export const DataBackupView = ({ onClose }: DataBackupViewProps) => {
 
   const handleExport = () => {
     try {
-      const userData = getBackupData();
-
-      const metadataCount = Object.keys(userData.metadata).length;
-
+      let userData;
+      try {
+        userData = getBackupData();
+      } catch {
+        // A damaged store may still contain recoverable notes. Never present
+        // its raw text as a validated, importable backup.
+        const raw = getRawUserData();
+        if (raw === null) throw new Error("Storage unavailable");
+        if (!window.confirm(t("settings.backup.confirm.raw_export"))) return;
+        download(raw, "recovery");
+        return;
+      }
       const backupData: EnsBookBackup = {
         ...userData,
         source: "ENSBook",
         timestamp: Date.now(),
       };
-
-      const blob = new Blob([JSON.stringify(backupData, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `ensbook-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-
+      download(JSON.stringify(backupData, null, 2), "backup");
       toast.success(
-        t("settings.backup.toast.export_success", { count: metadataCount }),
+        t("settings.backup.toast.export_success", {
+          count: Object.keys(userData.metadata).length,
+        }),
       );
-    } catch (e) {
-      console.error(e);
+    } catch {
       toast.error(t("settings.backup.toast.export_fail"));
     }
   };

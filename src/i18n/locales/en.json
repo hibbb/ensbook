@@ -86,6 +86,7 @@
       },
       "confirm": {
         "content": "Backup contains:\n- Watchlist: {{homeCount}} items\n- Collection Records: {{colCount}} items\n\nClick [OK] to 'Merge' (Keep existing data, overwrite conflicts)\nClick [Cancel] to 'Overwrite' (Clear existing data and replace)",
+        "raw_export": "A standard backup could not be created. Download raw data for manual recovery? This text file may contain private notes and cannot be imported directly.",
         "warning": "⚠️ Warning: This will clear all your current data! Are you sure?"
       },
       "export": {
@@ -374,6 +375,7 @@
     "toast": {
       "all_exist": "The relevant names already exist in the list",
       "add_success": "Successfully added {{count}} names",
+      "skipped_invalid": "Added {{added}} names. Skipped {{skipped}} that failed ENS validation.",
       "no_valid": "No valid ENS names found",
       "parse_error": "Error parsing input",
       "delete_success": "Deleted successfully",
@@ -437,6 +439,7 @@
   },
   "storage": {
     "invalid_names_preserved": "{{count}} saved names cannot currently pass ENS validation. Their original entries and notes have been preserved. Export a backup in Settings to review them.",
+    "conflicts_preserved": "Conflicting records were found for the same name. The latest non-empty values are shown. Export a backup in Settings to review the originals under metadataConflicts.",
     "quota_exceeded": "Storage quota exceeded",
     "save_failed": "Could not save your changes in this browser."
   },

@@ -127,7 +127,10 @@ it("preserves invalid historical names while reading and appending valid names",
     }),
   );
   expect(firstTab.getFullUserData().homeList).toEqual(["alpha", invalid]);
-  await expect(firstTab.bulkAddToHome(["bravo"])).resolves.toBe(1);
+  await expect(firstTab.bulkAddToHome(["bravo"])).resolves.toEqual({
+    added: 1,
+    skipped: 0,
+  });
   const backup = firstTab.getBackupData();
   expect(backup.homeList).toEqual(["alpha", invalid, "bravo"]);
   expect(backup.metadata[invalid]).toEqual(meta);
@@ -136,7 +139,10 @@ it("preserves invalid historical names while reading and appending valid names",
   expect(firstTab.getBackupData().metadata[invalid]).toEqual(meta);
 
   const before = values.get(key);
-  await expect(firstTab.bulkAddToHome(["new\u200dname"])).rejects.toThrow();
+  await expect(firstTab.bulkAddToHome(["new\u200dname"])).resolves.toEqual({
+    added: 0,
+    skipped: 1,
+  });
   expect(values.get(key)).toBe(before);
 });
 
@@ -202,4 +208,137 @@ it("cleans imported metadata after merging the final home list", async () => {
   expect(firstTab.getBackupData().metadata).toEqual({ homepage: empty });
   await firstTab.importUserData(backup, "overwrite");
   expect(firstTab.getBackupData().metadata).toEqual({});
+});
+
+it.each([2, 3])(
+  "merges complementary V%i aliases without rewriting storage on read",
+  async (version) => {
+    const storageKey = version === 2 ? "ensbook_user_data_v2" : key;
+    const raw = JSON.stringify({
+      version,
+      homeList: ["ALICE.eth", "alice", "bravo"],
+      metadata: {
+        "ALICE.eth": { level: 2, createdAt: 4, updatedAt: 6, legacy: "keep" },
+        alice: { memo: "my note", createdAt: 3, updatedAt: 5 },
+        ALICE: {},
+      },
+    });
+    values.set(storageKey, raw);
+    expect(firstTab.getFullUserData().homeList).toEqual(["alice", "bravo"]);
+    expect(values.get(storageKey)).toBe(raw);
+    await firstTab.bulkAddToHome(["charlie"]);
+    const saved = firstTab.getBackupData();
+    expect(saved.metadata.alice).toEqual({
+      memo: "my note",
+      level: 2,
+      createdAt: 3,
+      updatedAt: 6,
+      legacy: "keep",
+    });
+    expect(saved.metadataConflicts).toBeUndefined();
+    expect(saved.homeList).toEqual(["alice", "bravo", "charlie"]);
+  },
+);
+
+it("keeps conflicting original entries through edits, reload, export and repeated imports", async () => {
+  const metadata = {
+    "ALICE.eth": { memo: "new", level: 1, updatedAt: 20 },
+    alice: { memo: "old", level: 3, updatedAt: 10 },
+    "BOB.eth": { legacy: { text: "first" } },
+    bob: { legacy: { text: "second" } },
+  };
+  const raw = JSON.stringify({ version: 3, homeList: ["alice"], metadata });
+  values.set(key, raw);
+  const current = firstTab.getBackupData();
+  expect(current.metadata.alice).toMatchObject({ memo: "new", level: 1 });
+  expect(current.metadata.bob).toMatchObject({ legacy: { text: "second" } });
+  expect(values.get(key)).toBe(raw);
+  await firstTab.updateDomainMeta("alice", { memo: "edited" });
+  vi.resetModules();
+  const secondTab = await import("../src/services/storage/userStore");
+  const backup = JSON.parse(
+    JSON.stringify({ ...secondTab.getBackupData(), source: "ENSBook" }),
+  );
+  await firstTab.importUserData(backup, "overwrite");
+  await firstTab.importUserData(backup, "merge");
+  const restored = firstTab.getBackupData();
+  expect(restored.metadata.alice.memo).toBe("edited");
+  expect(restored.metadataConflicts).toHaveLength(4);
+  expect(Object.fromEntries(restored.metadataConflicts!)).toEqual(metadata);
+});
+
+it("offers exact raw recovery without permitting writes over corrupt data", async () => {
+  values.set(key, "{broken");
+  expect(firstTab.getRawUserData()).toBe("{broken");
+  await expect(firstTab.bulkAddToHome(["valid"])).rejects.toThrow();
+  expect(values.get(key)).toBe("{broken");
+});
+
+it("isolates invalid lookup labels from valid names and duplicates", async () => {
+  await firstTab.bulkAddToHome(["existing"]);
+  const labels = [
+    "valid",
+    "old\u200dname",
+    "VALID.eth",
+    "existing",
+    "sub.name.eth",
+    "other",
+  ];
+  await expect(firstTab.bulkAddToHome(labels)).resolves.toEqual({
+    added: 2,
+    skipped: 2,
+  });
+  expect(firstTab.getBackupData().homeList).toEqual([
+    "existing",
+    "valid",
+    "other",
+  ]);
+  expect(Object.keys(firstTab.getBackupData().metadata)).toEqual([
+    "existing",
+    "valid",
+    "other",
+  ]);
+  const before = values.get(key);
+  vi.spyOn(localStorage, "setItem").mockImplementationOnce(() => {
+    throw new Error("Quota exceeded");
+  });
+  await expect(
+    firstTab.bulkAddToHome(["new", "bad\u200dlabel"]),
+  ).rejects.toThrow("Quota exceeded");
+  expect(values.get(key)).toBe(before);
+});
+
+it("merges distinct archives without letting them overwrite later edits", async () => {
+  const old = { memo: "first", level: 1, createdAt: 1, updatedAt: 2 };
+  const newer = { ...old, level: 2 };
+  const original: EnsBookBackup = {
+    ...firstTab.getFullUserData(),
+    source: "ENSBook",
+    metadata: { ALICE: old, alice: newer },
+  };
+  await firstTab.importUserData(original, "overwrite");
+  expect(firstTab.getBackupData().metadata.alice.level).toBe(2);
+  await firstTab.updateDomainMeta("alice", { level: 3 });
+  await firstTab.importUserData(
+    {
+      ...original,
+      metadata: { bob: old, BOB: newer },
+    },
+    "merge",
+  );
+  expect(firstTab.getBackupData().metadataConflicts).toHaveLength(4);
+  expect(firstTab.getBackupData().metadata.alice.level).toBe(3);
+  const before = values.get(key);
+  expect(() =>
+    firstTab.importUserData(
+      {
+        ...original,
+        metadataConflicts: [["alice", null]],
+      } as unknown as EnsBookBackup,
+      "overwrite",
+    ),
+  ).toThrow();
+  expect(values.get(key)).toBe(before);
+  await firstTab.importUserData({ ...original, metadata: {} }, "overwrite");
+  expect(firstTab.getBackupData().metadataConflicts).toBeUndefined();
 });

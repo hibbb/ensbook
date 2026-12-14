@@ -55,6 +55,9 @@ export interface EnsBookUserData {
   // 全局元数据池
   metadata: Record<string, UserDomainMeta>;
 
+  // 规范化后存在冲突的历史原始记录，仅用于备份恢复，不参与当前名称查询。
+  metadataConflicts?: [string, Record<string, unknown>][];
+
   // Home 关注列表
   homeList: string[];
 

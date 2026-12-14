@@ -113,8 +113,10 @@ export const NameListView = ({
   const handleAddToHome = useCallback(
     async (record: NameRecord) => {
       try {
-        const added = await bulkAddToHome([record.label]);
-        if (added) toast.success(t("home.toast.add_success", { count: added }));
+        const { added, skipped } = await bulkAddToHome([record.label]);
+        if (skipped) toast(t("home.toast.no_valid"), { icon: "🤔" });
+        else if (added)
+          toast.success(t("home.toast.add_success", { count: added }));
         else toast(t("home.toast.all_exist"), { icon: "👌" });
       } catch {
         toast.error(t("storage.save_failed"));

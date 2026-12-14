@@ -76,19 +76,26 @@ export const Home = () => {
       const fetchedLabels = await fetchLabels(classified);
 
       if (fetchedLabels.length > 0) {
-        let added: number;
+        let result;
         try {
-          added = await bulkAddToHome(fetchedLabels);
+          result = await bulkAddToHome(fetchedLabels);
         } catch (error) {
           console.error("保存名称失败:", error);
           toast.error(t("storage.save_failed"));
           return;
         }
 
-        if (!added) {
+        const { added, skipped } = result;
+        if (skipped) {
+          toast(t("home.toast.skipped_invalid", { added, skipped }), {
+            icon: "ℹ️",
+          });
+        } else if (!added) {
           toast(t("home.toast.all_exist"), { icon: "👌" });
         } else {
           toast.success(t("home.toast.add_success", { count: added }));
+        }
+        if (added) {
           setInputValue((current) => (current === inputValue ? "" : current));
         }
       } else {
@@ -129,12 +136,21 @@ export const Home = () => {
         onOpenHelp={() => setIsHelpOpen(true)}
       />
 
-      {invalidStoredNames > 0 && (
+      {(invalidStoredNames > 0 || userData.metadataConflicts) && (
         <div
           role="alert"
           className="mb-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800"
         >
-          {t("storage.invalid_names_preserved", { count: invalidStoredNames })}
+          {invalidStoredNames > 0 && (
+            <p>
+              {t("storage.invalid_names_preserved", {
+                count: invalidStoredNames,
+              })}
+            </p>
+          )}
+          {userData.metadataConflicts && (
+            <p>{t("storage.conflicts_preserved")}</p>
+          )}
         </div>
       )}
 

@@ -6,7 +6,7 @@ import type {
 } from "../../types/userData";
 import type { EnsBookBackup } from "../../types/backup";
 import { MAX_MEMO_LENGTH } from "../../config/constants";
-import { canonicalLabel, tryCanonicalLabel } from "../../utils/labels";
+import { tryCanonicalLabel } from "../../utils/labels";
 import { restoreFilterConfig } from "../../components/NameTable/utils";
 
 const STORAGE_KEY = "ensbook_user_data_v3";
@@ -67,6 +67,124 @@ function readView(value: unknown): PageViewState {
   return result;
 }
 
+type MetadataEntries = NonNullable<EnsBookUserData["metadataConflicts"]>;
+const knownFields = ["memo", "level", "createdAt", "updatedAt"];
+
+function readMeta(storedMeta: Record<string, unknown>): UserDomainMeta {
+  const {
+    memo = "",
+    level = 0,
+    createdAt = 0,
+    updatedAt = createdAt,
+  } = storedMeta;
+  if (
+    typeof memo !== "string" ||
+    typeof level !== "number" ||
+    !Number.isInteger(level) ||
+    level < 0 ||
+    level > 3 ||
+    typeof createdAt !== "number" ||
+    !Number.isFinite(createdAt) ||
+    typeof updatedAt !== "number" ||
+    !Number.isFinite(updatedAt)
+  ) {
+    throw new Error("Invalid domain metadata");
+  }
+  return { ...storedMeta, memo, level, createdAt, updatedAt };
+}
+
+function uniqueEntries(entries: MetadataEntries) {
+  return [
+    ...new Map(entries.map((entry) => [JSON.stringify(entry), entry])).values(),
+  ];
+}
+
+function readConflicts(value: unknown) {
+  const conflicts: MetadataEntries = [];
+  if (value === undefined) return conflicts;
+  if (!Array.isArray(value)) throw new Error("Invalid metadata archive");
+  for (const entry of value) {
+    if (
+      !Array.isArray(entry) ||
+      entry.length !== 2 ||
+      typeof entry[0] !== "string"
+    )
+      throw new Error("Invalid metadata archive");
+    conflicts.push([entry[0], object(entry[1])]);
+  }
+  return conflicts;
+}
+
+function mergeAliases(label: string, entries: MetadataEntries) {
+  // Prefer the newest non-empty value per field, then the canonical key.
+  const sorted = entries
+    .map(([key, item]) => ({ key, meta: readMeta(item) }))
+    .sort(
+      (a, b) =>
+        b.meta.updatedAt - a.meta.updatedAt ||
+        Number(b.key === label) - Number(a.key === label) ||
+        (a.key < b.key ? -1 : 1),
+    );
+
+  const merged: UserDomainMeta & Record<string, unknown> = Object.assign(
+    Object.create(null),
+    sorted[0].meta,
+  );
+  let conflict = false;
+  for (const { meta } of sorted.slice(1)) {
+    if (
+      (merged.memo && meta.memo && merged.memo !== meta.memo) ||
+      (merged.level && meta.level && merged.level !== meta.level)
+    ) {
+      conflict = true;
+    }
+    merged.memo ||= meta.memo;
+    merged.level ||= meta.level;
+    if (
+      meta.createdAt &&
+      (!merged.createdAt || meta.createdAt < merged.createdAt)
+    ) {
+      merged.createdAt = meta.createdAt;
+    }
+
+    // Preserve extensions from older backups, including unfamiliar field names.
+    for (const [field, value] of Object.entries(meta)) {
+      if (knownFields.includes(field)) continue;
+      if (!Object.hasOwn(merged, field)) merged[field] = value;
+      else if (JSON.stringify(merged[field]) !== JSON.stringify(value))
+        conflict = true;
+    }
+  }
+  return { merged, conflict };
+}
+
+function readMetadata(raw: Record<string, unknown>) {
+  const metadata: Record<string, UserDomainMeta> = Object.create(null);
+  const conflicts = readConflicts(raw.metadataConflicts);
+  const groups = new Map<string, MetadataEntries>();
+  for (const [key, item] of Object.entries(object(raw.metadata))) {
+    const label = tryCanonicalLabel(key) ?? key;
+    const entries = groups.get(label) ?? [];
+    entries.push([key, object(item)]);
+    groups.set(label, entries);
+  }
+
+  for (const [label, entries] of groups) {
+    if (entries.length === 1) {
+      metadata[label] = readMeta(entries[0][1]);
+      continue;
+    }
+    const { merged, conflict } = mergeAliases(label, entries);
+    metadata[label] = merged;
+    if (conflict) {
+      for (const entry of entries) conflicts.push(entry);
+    }
+  }
+  return conflicts.length
+    ? { metadata, metadataConflicts: uniqueEntries(conflicts) }
+    : { metadata };
+}
+
 function decode(value: unknown): EnsBookUserData {
   const raw = object(value);
   if (raw.version !== 2 && raw.version !== 3)
@@ -83,35 +201,6 @@ function decode(value: unknown): EnsBookUserData {
     ),
   ];
 
-  const metadata: Record<string, UserDomainMeta> = Object.create(null);
-  for (const [key, item] of Object.entries(object(raw.metadata))) {
-    const label = tryCanonicalLabel(key) ?? key;
-    const storedMeta = object(item);
-    const {
-      memo = "",
-      level = 0,
-      createdAt = 0,
-      updatedAt = createdAt,
-    } = storedMeta;
-    if (
-      typeof memo !== "string" ||
-      typeof level !== "number" ||
-      !Number.isInteger(level) ||
-      level < 0 ||
-      level > 3 ||
-      typeof createdAt !== "number" ||
-      !Number.isFinite(createdAt) ||
-      typeof updatedAt !== "number" ||
-      !Number.isFinite(updatedAt)
-    ) {
-      throw new Error("Invalid domain metadata");
-    }
-    if (Object.hasOwn(metadata, label))
-      throw new Error("Conflicting metadata for normalized name");
-    // Preserve fields from other versions so cleanup cannot erase unknown content.
-    metadata[label] = { ...storedMeta, memo, level, createdAt, updatedAt };
-  }
-
   const views = object(raw.viewStates ?? {});
   const flatViews =
     raw.version === 2
@@ -124,7 +213,7 @@ function decode(value: unknown): EnsBookUserData {
     version: 3,
     timestamp: typeof raw.timestamp === "number" ? raw.timestamp : 0,
     homeList,
-    metadata,
+    ...readMetadata(raw),
     settings: readSettings(raw.settings ?? {}),
     viewStates: Object.fromEntries(
       Object.entries(flatViews).map(([key, view]) => [key, readView(view)]),
@@ -135,9 +224,12 @@ function decode(value: unknown): EnsBookUserData {
 let cachedRaw: string | null | undefined;
 let cached = defaults;
 
+export function getRawUserData() {
+  return localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_KEY);
+}
+
 function read(): EnsBookUserData {
-  const raw =
-    localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_KEY);
+  const raw = getRawUserData();
   if (raw !== cachedRaw) {
     const next = raw === null ? defaults : decode(JSON.parse(raw));
     cached = next;
@@ -226,7 +318,6 @@ function emptyMeta(): UserDomainMeta {
 
 function cleanEmptyMetadata(data: EnsBookUserData) {
   const home = new Set(data.homeList);
-  const knownFields = ["memo", "level", "createdAt", "updatedAt"];
   for (const [label, meta] of Object.entries(data.metadata)) {
     // Dates only serve home ordering once both user annotations are empty.
     if (
@@ -253,22 +344,31 @@ export const updateDomainMeta = (
     data.metadata[label] = meta;
   });
 
-export const bulkAddToHome = (labels: string[]) =>
-  change((data) => {
+export async function bulkAddToHome(labels: string[]) {
+  // Validate each lookup result before taking the write lock.
+  const valid = new Set<string>();
+  let skipped = 0;
+  for (const raw of labels) {
+    const label = tryCanonicalLabel(raw);
+    if (label === null) skipped++;
+    else valid.add(label);
+  }
+  if (!valid.size) return { added: 0, skipped };
+
+  return change((data) => {
     const existing = new Set(data.homeList);
     let added = 0;
-    for (const raw of labels) {
-      const label = canonicalLabel(raw);
+    for (const label of valid) {
       if (existing.has(label)) continue;
-      existing.add(label);
       data.homeList.push(label);
       const meta = data.metadata[label] ?? emptyMeta();
       meta.createdAt = meta.updatedAt = Date.now();
       data.metadata[label] = meta;
       added++;
     }
-    return added;
+    return { added, skipped };
   });
+}
 
 export const bulkRemoveFromHome = (labels: string[] | "all") =>
   change((data) => {
@@ -297,6 +397,12 @@ export const importUserData = (
   const incoming = decode(backup);
   return change((data) => {
     Object.assign(data.metadata, incoming.metadata);
+    if (incoming.metadataConflicts) {
+      data.metadataConflicts = uniqueEntries([
+        ...(data.metadataConflicts ?? []),
+        ...incoming.metadataConflicts,
+      ]);
+    }
     data.homeList = [...new Set([...data.homeList, ...incoming.homeList])];
     data.viewStates = { ...data.viewStates, ...incoming.viewStates };
     data.settings = { ...data.settings, ...incoming.settings };

@@ -86,6 +86,7 @@
       },
       "confirm": {
         "content": "备份包含:\n- 关注列表: {{homeCount}} 个\n- 集合记录: {{colCount}} 个\n\n点击【确定】进行“合并” (保留现有数据，冲突时以导入为准)\n点击【取消】进行“覆盖” (清空现有数据并替换)",
+        "raw_export": "无法生成标准备份。是否下载本地原始数据以便手动恢复？该文本文件可能含有私人备注，无法直接导入。",
         "warning": "⚠️ 警告：这将清空您当前的所有数据！确定要覆盖吗？"
       },
       "export": {
@@ -374,6 +375,7 @@
     "toast": {
       "all_exist": "相关域名已存在列表中",
       "add_success": "成功添加 {{count}} 个域名",
+      "skipped_invalid": "已添加 {{added}} 个域名，跳过 {{skipped}} 个未通过 ENS 校验的名称。",
       "no_valid": "未找到有效的 ENS 域名",
       "parse_error": "解析输入时出错",
       "delete_success": "删除成功",
@@ -437,6 +439,7 @@
   },
   "storage": {
     "invalid_names_preserved": "保存的数据中有 {{count}} 个名称暂时无法通过 ENS 名称校验，已保留原始记录和备注。可在设置中导出备份检查。",
+    "conflicts_preserved": "同一名称存在不同的历史记录。当前优先显示最近更新的非空内容。原始记录保存在备份的 metadataConflicts 字段中，可在设置中导出查看。",
     "quota_exceeded": "存储空间不足",
     "save_failed": "本次更改未能保存到浏览器。"
   },
