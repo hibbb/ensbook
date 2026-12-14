@@ -132,6 +132,9 @@ export function DashboardContent({
       </p>
       <div className="grid divide-y divide-table-border lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,0.85fr)] lg:divide-x lg:divide-y-0 [&>div>section+section]:border-t [&>div>section+section]:border-table-border [&>div>section+section]:pt-4">
         <div className="min-w-0 space-y-4 pb-4 lg:pb-0 lg:pr-5">
+          <section>
+            <MemoEditor label={record.label} memo={record.memo || ""} inline />
+          </section>
           {(showOwnership || isLoading) && (
             <OwnershipSection
               record={displayedRecord}
@@ -141,9 +144,6 @@ export function DashboardContent({
             />
           )}
           <LifecycleSection record={record} now={now} isLoading={isLoading} />
-          <section>
-            <MemoEditor label={record.label} memo={record.memo || ""} inline />
-          </section>
           {(hasAction || onDelete || onAddToHome) && (
             <section className="space-y-2">
               <h3>{t("table.header.action")}</h3>

@@ -140,14 +140,14 @@ const NameTableComponent = (props: NameTableProps) => {
     >
       <div className="overflow-x-auto xl:overflow-visible rounded-t-xl">
         <table
-          className={`w-full min-w-[68rem] table-fixed border-separate border-spacing-x-0 border-spacing-y-0.5 bg-background [&_td]:p-0 [&_th]:p-0 [&_td>div]:px-2 [&_td>div]:py-2 [&_th>div]:px-2 [&_th>div]:py-3 ${bottomRoundedClass}`}
+          className={`w-full min-w-[70rem] table-fixed border-separate border-spacing-x-0 border-spacing-y-0.5 bg-background [&_td]:p-0 [&_th]:p-0 [&_td>div]:px-2 [&_td>div]:py-2 [&_th>div]:px-2 [&_th>div]:py-3 ${bottomRoundedClass}`}
         >
           <colgroup>
             <col className="w-14" />
             {/* Index */}
             <col />
             {/* Name takes the remaining space. */}
-            <col className="w-36" />
+            <col className="w-44" />
             {/* Status */}
             <col className="w-40" />
             {/* Owner */}
