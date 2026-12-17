@@ -1,8 +1,22 @@
 // src/components/NameTable/utils.ts
 
+import { ITEMS_PER_PAGE } from "../../config/constants";
 import { isRenewable, isRegistrationEligible } from "../../utils/ens";
 import type { NameRecord } from "../../types/ensNames";
 import type { SortConfig, FilterConfig } from "./types";
+
+export function pageAfterCountChange(
+  page: number,
+  records: readonly Pick<NameRecord, "label">[],
+  pendingDeletes: Iterable<string>,
+) {
+  for (const label of pendingDeletes) {
+    if (records.some((record) => record.label === label)) continue;
+    const lastPage = Math.max(1, Math.ceil(records.length / ITEMS_PER_PAGE));
+    return Math.min(page, lastPage);
+  }
+  return 1;
+}
 
 export const processNameRecords = (
   records: NameRecord[] | undefined,

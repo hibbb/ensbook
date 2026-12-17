@@ -3,6 +3,7 @@
 import React, {
   useState,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useCallback,
@@ -25,6 +26,7 @@ import type {
 } from "./types";
 
 import { ITEMS_PER_PAGE } from "../../config/constants";
+import { pageAfterCountChange } from "./utils";
 
 interface NameTableProps {
   compact: boolean;
@@ -36,7 +38,7 @@ interface NameTableProps {
   onSort: (field: SortField) => void;
   filterConfig: FilterConfig;
   onFilterChange: (config: FilterConfig) => void;
-  onDelete?: (record: NameRecord) => void;
+  onDelete?: (record: NameRecord) => Promise<void>;
   onAddToHome?: (record: NameRecord) => void;
   onReminder?: (record: NameRecord) => void;
   skeletonRows?: number;
@@ -89,15 +91,34 @@ const NameTableComponent = (props: NameTableProps) => {
 
   const safeRecords = useMemo(() => props.records || [], [props.records]);
 
-  const filterKey = JSON.stringify(props.filterConfig);
-  const [prevFilterConfig, setPrevFilterConfig] = useState(filterKey);
-  const [prevRecordsLen, setPrevRecordsLen] = useState(safeRecords.length);
+  // Store notifications can arrive before React commits the click's state updates.
+  const pendingDeletes = useRef(new Set<string>());
+  const { onDelete } = props;
+  const deleteRow =
+    onDelete &&
+    (async (record: NameRecord) => {
+      pendingDeletes.current.add(record.label);
+      try {
+        await onDelete(record);
+      } finally {
+        pendingDeletes.current.delete(record.label);
+      }
+    });
 
-  if (filterKey !== prevFilterConfig || safeRecords.length !== prevRecordsLen) {
-    setPrevFilterConfig(filterKey);
-    setPrevRecordsLen(safeRecords.length);
-    setCurrentPage(1);
-  }
+  const filterKey = JSON.stringify(props.filterConfig);
+  const previousView = useRef({ filterKey, count: safeRecords.length });
+  useLayoutEffect(() => {
+    const previous = previousView.current;
+    const count = safeRecords.length;
+    if (filterKey === previous.filterKey && count === previous.count) return;
+    previousView.current = { filterKey, count };
+    if (currentPage === 1) return;
+    setCurrentPage(
+      filterKey === previous.filterKey && count < previous.count
+        ? pageAfterCountChange(currentPage, safeRecords, pendingDeletes.current)
+        : 1,
+    );
+  }, [filterKey, safeRecords, currentPage]);
 
   const paginatedBasicRecords = useMemo(() => {
     const startIndex = (currentPage - 1) * pageSize;
@@ -212,7 +233,7 @@ const NameTableComponent = (props: NameTableProps) => {
                   isOwnerLoading={props.ownerLoadingLabels?.has(r.label)}
                   index={i + (currentPage - 1) * pageSize}
                   now={now}
-                  onDelete={props.onDelete}
+                  onDelete={deleteRow}
                   onAddToHome={props.onAddToHome}
                   onReminder={props.onReminder}
                   onLevelChange={props.onLevelChange}
@@ -266,7 +287,7 @@ const NameTableComponent = (props: NameTableProps) => {
             props.onLevelChange &&
             ((level) => props.onLevelChange?.(selectedRecord, level))
           }
-          onDelete={props.onDelete}
+          onDelete={deleteRow}
           onAddToHome={props.onAddToHome}
           onReminder={
             props.onReminder &&

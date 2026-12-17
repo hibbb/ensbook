@@ -3,6 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { zeroAddress } from "viem";
 import {
   groupDeletionTargets,
+  pageAfterCountChange,
   processNameRecords,
   restoreFilterConfig,
 } from "../src/components/NameTable/utils";
@@ -17,6 +18,7 @@ import {
 import { parseAndClassifyInputs } from "../src/utils/parseInputs";
 import { ensActionUrl, currentAsset } from "../src/utils/ens";
 import { MAINNET_CONTRACTS } from "../src/config/contracts";
+import { ITEMS_PER_PAGE } from "../src/config/constants";
 import {
   fetchNameRecordsRPC,
   fetchNameOwnersRPC,
@@ -27,6 +29,25 @@ import { displayNumber } from "../src/utils/format";
 import { copyText } from "../src/utils/copyText";
 import type { NameRecord } from "../src/types/ensNames";
 import type { TFunction } from "i18next";
+
+it("keeps the page for a row deletion and clamps it when the last page disappears", () => {
+  const rows = Array.from({ length: 2 * ITEMS_PER_PAGE }, (_, i) => ({
+    label: String(i),
+  }));
+  const firstPage = rows.slice(0, ITEMS_PER_PAGE);
+  expect(pageAfterCountChange(2, rows, ["removed"])).toBe(2);
+  expect(pageAfterCountChange(3, rows, ["removed"])).toBe(2);
+  expect(pageAfterCountChange(2, firstPage, ["removed"])).toBe(1);
+  expect(pageAfterCountChange(1, [], ["removed"])).toBe(1);
+});
+
+it("resets pagination for a batch or an unrelated count change", () => {
+  const rows = Array.from({ length: ITEMS_PER_PAGE + 1 }, (_, i) => ({
+    label: String(i),
+  }));
+  expect(pageAfterCountChange(2, rows, [])).toBe(1);
+  expect(pageAfterCountChange(2, rows, ["0"])).toBe(1);
+});
 
 const mock = vi.hoisted(() => ({
   rpc: vi.fn(),

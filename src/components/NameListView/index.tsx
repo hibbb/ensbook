@@ -57,7 +57,7 @@ interface NameListViewProps {
   allowAddToHome?: boolean; // 是否允许添加到首页
 
   // 4. 回调
-  onDelete?: (record: NameRecord) => void;
+  onDelete?: (record: NameRecord) => Promise<void>;
   onBatchDelete?: (selection: DeleteSelection) => void;
 }
 

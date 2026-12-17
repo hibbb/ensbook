@@ -114,7 +114,7 @@ export const Home = () => {
     [t],
   );
   const handleDelete = (record: NameRecord) =>
-    void handleBatchDelete([record.label]);
+    handleBatchDelete([record.label]);
 
   return (
     <div className="max-w-7xl mx-auto lg:px-4 relative min-h-[85vh] flex flex-col">
