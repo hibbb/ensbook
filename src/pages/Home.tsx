@@ -49,8 +49,6 @@ export const Home = () => {
       ].filter((label) => tryCanonicalLabel(label) === null).length,
     [userData],
   );
-  const [inputValue, setInputValue] = useState("");
-  const [isResolving, setIsResolving] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
 
   const {
@@ -66,11 +64,7 @@ export const Home = () => {
 
   const hasContent = resolvedLabels.length > 0;
 
-  const handleSubmit = async (e?: React.FormEvent) => {
-    e?.preventDefault();
-    if (isResolving || !inputValue.trim()) return;
-
-    setIsResolving(true);
+  const handleAddNames = async (inputValue: string): Promise<number> => {
     try {
       const classified = parseAndClassifyInputs(inputValue);
       const fetchedLabels = await fetchLabels(classified);
@@ -82,7 +76,7 @@ export const Home = () => {
         } catch (error) {
           console.error("保存名称失败:", error);
           toast.error(t("storage.save_failed"));
-          return;
+          return 0;
         }
 
         const { added, skipped } = result;
@@ -95,17 +89,14 @@ export const Home = () => {
         } else {
           toast.success(t("home.toast.add_success", { count: added }));
         }
-        if (added) {
-          setInputValue((current) => (current === inputValue ? "" : current));
-        }
-      } else {
-        toast(t("home.toast.no_valid"), { icon: "🤔" });
+        return added;
       }
+      toast(t("home.toast.no_valid"), { icon: "🤔" });
+      return 0;
     } catch (error) {
       console.error("解析失败:", error);
       toast.error(t("home.toast.parse_error"));
-    } finally {
-      setIsResolving(false);
+      return 0;
     }
   };
 
@@ -129,10 +120,7 @@ export const Home = () => {
     <div className="max-w-7xl mx-auto lg:px-4 relative min-h-[85vh] flex flex-col">
       <HomeSearchSection
         hasContent={hasContent}
-        inputValue={inputValue}
-        isResolving={isResolving}
-        onInputChange={setInputValue}
-        onSubmit={() => handleSubmit()}
+        onAddNames={handleAddNames}
         onOpenHelp={() => setIsHelpOpen(true)}
       />
 

@@ -1,5 +1,6 @@
 // src/pages/Home/HomeSearchSection.tsx
 
+import { useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faArrowRight, faLightbulb } from "@fortawesome/free-solid-svg-icons";
 import { useTranslation } from "react-i18next";
@@ -7,25 +8,35 @@ import { Tooltip } from "../../components/ui/Tooltip";
 
 interface HomeSearchSectionProps {
   hasContent: boolean;
-  inputValue: string;
-  isResolving: boolean;
-  onInputChange: (val: string) => void;
-  onSubmit: () => void;
+  onAddNames: (input: string) => Promise<number>;
   onOpenHelp: () => void;
 }
 
 export const HomeSearchSection = ({
   hasContent,
-  inputValue,
-  isResolving,
-  onInputChange,
-  onSubmit,
+  onAddNames,
   onOpenHelp,
 }: HomeSearchSectionProps) => {
   const { t } = useTranslation();
+  const [inputValue, setInputValue] = useState("");
+  const [isResolving, setIsResolving] = useState(false);
+  const canSubmit = !isResolving && !!inputValue.trim();
+
+  const handleSubmit = async () => {
+    if (!canSubmit) return;
+    setIsResolving(true);
+    try {
+      const added = await onAddNames(inputValue);
+      if (added > 0) {
+        setInputValue((current) => (current === inputValue ? "" : current));
+      }
+    } finally {
+      setIsResolving(false);
+    }
+  };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Enter") onSubmit();
+    if (e.key === "Enter") void handleSubmit();
   };
 
   return (
@@ -67,13 +78,13 @@ export const HomeSearchSection = ({
                 : t("search.placeholder_empty")
             }
             value={inputValue}
-            onChange={(e) => onInputChange(e.target.value)}
+            onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
           />
 
           <button
-            onClick={onSubmit}
-            disabled={!inputValue.trim() || isResolving}
+            onClick={handleSubmit}
+            disabled={!canSubmit}
             className="absolute right-2 top-2 h-10 w-10 flex items-center justify-center rounded-full bg-link text-white hover:bg-link-hover disabled:bg-gray-200 disabled:cursor-not-allowed transition-all active:scale-95"
           >
             {isResolving ? (
