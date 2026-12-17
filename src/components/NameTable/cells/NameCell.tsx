@@ -52,28 +52,41 @@ export const NameCell = ({
     <div
       className={`flex h-12 items-center whitespace-nowrap ${compact ? "gap-1" : "gap-2"}`}
     >
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-label={t("dashboard.title", { name: fullName })}
-        onClick={onOpenDashboard}
-        className={`group/name flex min-w-0 items-baseline gap-0.5 rounded text-left focus-visible:outline-link ${compact ? "py-3" : ""}`}
+      <Tooltip
+        content={
+          <div className="space-y-1 text-center">
+            <bdi className="block font-medium [overflow-wrap:anywhere]">
+              {fullName}
+            </bdi>
+            <div className="text-gray-300">
+              {t("table.cell.view_name_details")}
+            </div>
+          </div>
+        }
       >
-        <span className="max-w-[120px] truncate font-sans text-base font-medium tracking-tight text-text-main transition-colors group-hover/name:text-link-hover sm:max-w-[200px]">
-          {record.label}
-        </span>
-        <span className="shrink-0 font-sans text-sm font-normal text-gray-400">
-          .eth
-        </span>
-        {isV2 && (
-          <sup
-            className="text-[9px] font-semibold text-link"
-            aria-hidden="true"
-          >
-            v2
-          </sup>
-        )}
-      </button>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={t("dashboard.title", { name: fullName })}
+          onClick={onOpenDashboard}
+          className={`group/name flex min-w-0 items-baseline gap-0.5 rounded text-left focus-visible:outline-link ${compact ? "py-3" : ""}`}
+        >
+          <span className="max-w-[120px] truncate font-sans text-base font-medium tracking-tight text-text-main transition-colors group-hover/name:text-link-hover sm:max-w-[200px]">
+            {record.label}
+          </span>
+          <span className="shrink-0 font-sans text-sm font-normal text-gray-400">
+            .eth
+          </span>
+          {isV2 && (
+            <sup
+              className="text-[9px] font-semibold text-link"
+              aria-hidden="true"
+            >
+              v2
+            </sup>
+          )}
+        </button>
+      </Tooltip>
       {showCollectionTags && <CollectionBadges label={record.label} />}
       <MemoEditor label={record.label} memo={record.memo || ""} />
     </div>
