@@ -3,6 +3,24 @@
 所有重要的变更都会记录在此文件中。
 格式遵循 [Conventional Commits](https://www.conventionalcommits.org/)。
 
+## v3.6.3
+
+### <!-- 0 -->🚀 Features
+
+- show full ENS names and dashboard hints on hover
+
+### <!-- 1 -->🐛 Bug Fixes
+
+- keep the current page after deleting a name
+
+### <!-- 3 -->📚 Documentation
+
+- align English and Chinese READMEs with current ENSBook behavior
+
+### <!-- 4 -->⚡ Performance
+
+- isolate search input updates from the name list
+
 ## v3.6.2
 
 ### <!-- 1 -->🐛 Bug Fixes
@@ -14,6 +32,7 @@
 ### <!-- 7 -->⚙️ Miscellaneous Tasks
 
 - 忽略根目录的 AGENTS.md
+- v3.6.2
 
 ## v3.6.1
 
