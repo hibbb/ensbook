@@ -11,7 +11,7 @@ import {
   type CollectionTag,
 } from "../../../utils/collectionMatcher";
 
-const FULL_LABEL_MAX_LENGTH = 10;
+import { FULL_LABEL_MAX_LENGTH } from "../hooks/useTableColumns";
 
 interface NameCellProps {
   record: NameRecord;
@@ -53,7 +53,8 @@ export const NameCell = ({
 
   return (
     <div
-      className={`flex h-12 items-center whitespace-nowrap ${compact ? "gap-1" : "gap-2"}`}
+      data-name-cell=""
+      className={`flex h-12 w-max items-center whitespace-nowrap ${showFullName ? "" : "max-w-full"} ${compact ? "gap-1" : "gap-2"}`}
     >
       <Tooltip
         content={
@@ -75,9 +76,13 @@ export const NameCell = ({
           className={`group/name flex min-w-0 items-baseline gap-0.5 rounded text-left focus-visible:outline-link ${compact ? "py-3" : ""}`}
         >
           <span
-            className={`font-sans text-base font-medium tracking-tight text-text-main transition-colors group-hover/name:text-link-hover ${showFullName ? "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "truncate"}`}
+            className={`font-sans text-base font-medium tracking-tight text-text-main transition-colors group-hover/name:text-link-hover ${showFullName ? "shrink-0" : "truncate"}`}
           >
-            {record.label}
+            {showFullName ? (
+              record.label
+            ) : (
+              <span data-long-label="">{record.label}</span>
+            )}
           </span>
           <span className="shrink-0 font-sans text-sm font-normal text-gray-400">
             .eth

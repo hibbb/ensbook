@@ -14,7 +14,6 @@ import {
 } from "../../services/storage/userStore";
 import type { PageViewState } from "../../types/userData";
 
-import { useOwnerStats } from "./hooks/useOwnerStats";
 import { useTableStats } from "./hooks/useTableStats";
 
 export const DEFAULT_SORT: SortConfig = { field: "status", direction: null };
@@ -32,7 +31,6 @@ export const DEFAULT_FILTER: FilterConfig = {
 export const useNameTableView = (
   records: NameRecord[] | undefined,
   viewStateKey: string,
-  showOwnerMenu: boolean,
 ) => {
   const { t } = useTranslation();
   const view = useSyncExternalStore(
@@ -151,12 +149,6 @@ export const useNameTableView = (
     },
   );
 
-  const { ownerCounts, ownerStats } = useOwnerStats({
-    baseRecords,
-    passOthers,
-    enabled: showOwnerMenu,
-  });
-
   const processedRecords = useMemo(
     () => processNameRecords(baseRecords, sortConfig, filterConfig),
     [baseRecords, sortConfig, filterConfig],
@@ -190,7 +182,7 @@ export const useNameTableView = (
     isViewStateDirty,
     resetViewState,
     levelCounts,
-    ownerCounts,
-    ownerStats,
+    baseRecords,
+    passOthers,
   };
 };

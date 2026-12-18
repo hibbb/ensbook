@@ -1,3 +1,4 @@
+import type { Columns } from "./hooks/useTableColumns";
 // src/components/NameTable/TableHeader.tsx
 
 import type { SortField, SortConfig, FilterConfig } from "./types";
@@ -14,6 +15,7 @@ import { useTranslation } from "react-i18next";
 import type { NameRecord } from "../../types/ensNames";
 
 interface TableHeaderProps {
+  columns: Columns;
   compact: boolean;
   sortConfig: SortConfig;
   onSort: (field: SortField) => void;
@@ -45,6 +47,7 @@ interface TableHeaderProps {
 }
 
 export const TableHeader = ({
+  columns,
   compact,
   sortConfig,
   onSort,
@@ -108,37 +111,38 @@ export const TableHeader = ({
           />
         </th>
 
-        {!compact && (
-          <>
-            <th>
-              <OwnerHeader
-                sortConfig={sortConfig}
-                filterConfig={filterConfig}
-                onSort={onSort}
-                onFilterChange={onFilterChange}
-                ownerCounts={ownerCounts}
-                ownerStats={ownerStats}
-                disabled={isControlsDisabled || isOwnerColumnReadOnly}
-              />
-            </th>
-
-            <th>
-              <ThWrapper>{t("table.header.market")}</ThWrapper>
-            </th>
-
-            <th>
-              <ActionHeader
-                filterConfig={filterConfig}
-                onFilterChange={onFilterChange}
-                actionCounts={actionCounts}
-                disabled={isControlsDisabled}
-              />
-            </th>
-
-            <th>
-              <ThWrapper>{t("table.header.info")}</ThWrapper>
-            </th>
-          </>
+        {columns.owner && (
+          <th>
+            <OwnerHeader
+              sortConfig={sortConfig}
+              filterConfig={filterConfig}
+              onSort={onSort}
+              onFilterChange={onFilterChange}
+              ownerCounts={ownerCounts}
+              ownerStats={ownerStats}
+              disabled={isControlsDisabled || isOwnerColumnReadOnly}
+            />
+          </th>
+        )}
+        {columns.market && (
+          <th>
+            <ThWrapper>{t("table.header.market")}</ThWrapper>
+          </th>
+        )}
+        {columns.action && (
+          <th>
+            <ActionHeader
+              filterConfig={filterConfig}
+              onFilterChange={onFilterChange}
+              actionCounts={actionCounts}
+              disabled={isControlsDisabled}
+            />
+          </th>
+        )}
+        {columns.info && (
+          <th>
+            <ThWrapper>{t("table.header.info")}</ThWrapper>
+          </th>
         )}
 
         <th className="text-center relative rounded-tr-xl">

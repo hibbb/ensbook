@@ -93,7 +93,7 @@ export const NameListView = ({
 
   // 1. 视图状态管理 (传入 viewStateKey)
   const compact = useSyncExternalStore(subscribeTableLayout, isCompactTable);
-  const tableView = useNameTableView(records, viewStateKey, !compact);
+  const tableView = useNameTableView(records, viewStateKey);
 
   // 2. 交易动作管理
   const [reminder, setReminder] = useState<NameRecord | null>(null);
@@ -163,8 +163,8 @@ export const NameListView = ({
         actionCounts={tableView.actionCounts}
         nameCounts={tableView.nameCounts}
         levelCounts={tableView.levelCounts}
-        ownerCounts={tableView.ownerCounts}
-        ownerStats={tableView.ownerStats}
+        baseRecords={tableView.baseRecords}
+        passOthers={tableView.passOthers}
         // 视图重置
         isViewStateDirty={tableView.isViewStateDirty}
         onResetViewState={tableView.resetViewState}

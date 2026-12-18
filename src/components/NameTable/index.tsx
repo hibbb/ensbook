@@ -26,6 +26,8 @@ import type {
 } from "./types";
 
 import { ITEMS_PER_PAGE } from "../../config/constants";
+import { useOwnerStats } from "./hooks/useOwnerStats";
+import { useTableColumns, widths } from "./hooks/useTableColumns";
 import { pageAfterCountChange } from "./utils";
 
 interface NameTableProps {
@@ -57,12 +59,8 @@ interface NameTableProps {
   isViewStateDirty?: boolean;
   onResetViewState?: () => void;
   onLevelChange?: (record: NameRecord, newLevel: number) => void;
-  ownerCounts?: {
-    count: number;
-    label: string;
-    address: string;
-  }[];
-  ownerStats?: { total: number; displayed: number };
+  baseRecords: NameRecord[];
+  passOthers: (record: NameRecord, exclude: string[]) => boolean;
   isOwnerColumnReadOnly?: boolean;
   showCollectionTags?: boolean;
 }
@@ -125,8 +123,19 @@ const NameTableComponent = (props: NameTableProps) => {
     return safeRecords.slice(startIndex, startIndex + pageSize);
   }, [safeRecords, currentPage, pageSize]);
 
+  const { columns, count, control, status, minWidth, viewport } =
+    useTableColumns(
+      paginatedBasicRecords,
+      props.compact,
+      props.showCollectionTags,
+    );
+  const { ownerCounts, ownerStats } = useOwnerStats({
+    baseRecords: props.baseRecords,
+    passOthers: props.passOthers,
+    enabled: columns.owner,
+  });
   const displayRecords = usePrimaryNames(
-    props.compact ? undefined : paginatedBasicRecords,
+    columns.owner ? paginatedBasicRecords : undefined,
   );
 
   const visibleRecords = displayRecords ?? paginatedBasicRecords;
@@ -164,33 +173,23 @@ const NameTableComponent = (props: NameTableProps) => {
       tabIndex={-1}
       className="rounded-xl border border-gray-100 relative flex flex-col"
     >
-      <div className="overflow-x-auto xl:overflow-visible rounded-t-xl">
+      <div ref={viewport} className="overflow-x-auto rounded-t-xl">
         <table
-          className={`w-full table-fixed border-separate border-spacing-x-0 border-spacing-y-0.5 bg-background [&_td]:p-0 [&_th]:p-0 [&_td>div]:py-2 ${compact ? "[&_td>div]:px-1 [&_th>div]:px-1 [&_th>div]:py-2" : "min-w-[70rem] [&_td>div]:px-2 [&_th>div]:px-2 [&_th>div]:py-3"} ${bottomRoundedClass}`}
+          style={{ minWidth: `${minWidth}rem` }}
+          className={`w-full table-fixed border-separate border-spacing-x-0 border-spacing-y-0.5 bg-background [&_td]:p-0 [&_th]:p-0 [&_td>div]:py-2 ${compact ? "[&_td>div]:px-1 [&_th>div]:px-1 [&_th>div]:py-2" : "[&_td>div]:px-2 [&_th>div]:px-2 [&_th>div]:py-3"} ${bottomRoundedClass}`}
         >
           <colgroup>
-            <col className={compact ? "w-9" : "w-14"} />
-            {/* Index */}
+            <col style={{ width: `${control}rem` }} />
             <col />
-            {/* Name takes the remaining space. */}
-            <col className={compact ? "w-28" : "w-44"} />
-            {/* Status */}
-            {!compact && (
-              <>
-                <col className="w-40" />
-                {/* Owner */}
-                <col className="w-40" />
-                {/* Market */}
-                <col className="w-28" />
-                {/* Actions */}
-                <col className="w-64" />
-                {/* Lookups */}
-              </>
-            )}
-            <col className={compact ? "w-9" : "w-14"} />
-            {/* Controls */}
+            <col style={{ width: `${status}rem` }} />
+            {columns.owner && <col style={{ width: `${widths.owner}rem` }} />}
+            {columns.market && <col style={{ width: `${widths.market}rem` }} />}
+            {columns.action && <col style={{ width: `${widths.action}rem` }} />}
+            {columns.info && <col style={{ width: `${widths.info}rem` }} />}
+            <col style={{ width: `${control}rem` }} />
           </colgroup>
           <TableHeader
+            columns={columns}
             compact={compact}
             sortConfig={props.sortConfig}
             onSort={props.onSort}
@@ -206,18 +205,19 @@ const NameTableComponent = (props: NameTableProps) => {
             actionCounts={props.actionCounts}
             nameCounts={props.nameCounts}
             levelCounts={props.levelCounts}
-            ownerCounts={props.ownerCounts}
-            ownerStats={props.ownerStats}
+            ownerCounts={ownerCounts}
+            ownerStats={ownerStats}
             isOwnerColumnReadOnly={props.isOwnerColumnReadOnly}
           />
           <tbody>
             {showSkeleton ? (
               Array.from({ length: skeletonCount }).map((_, i) => (
-                <SkeletonRow key={i} compact={compact} />
+                <SkeletonRow key={i} columns={columns} />
               ))
             ) : safeRecords.length > 0 ? (
               visibleRecords.map((r, i) => (
                 <TableRow
+                  columns={columns}
                   key={r.namehash}
                   compact={compact}
                   record={r}
@@ -243,7 +243,7 @@ const NameTableComponent = (props: NameTableProps) => {
               ))
             ) : (
               <tr>
-                <td colSpan={compact ? 4 : 8}>
+                <td colSpan={count}>
                   <div className="px-6 py-24 text-center">
                     <div className="text-gray-300 text-4xl mb-3">∅</div>
                     <p className="text-gray-400 text-sm">{t("table.empty")}</p>

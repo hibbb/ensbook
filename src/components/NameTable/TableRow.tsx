@@ -1,3 +1,4 @@
+import type { Columns } from "./hooks/useTableColumns";
 // src/components/NameTable/TableRow.tsx
 
 import {
@@ -22,6 +23,7 @@ import { ControlCell } from "./cells/ControlCell";
 import { useMarketData } from "../../hooks/useMarketData";
 
 interface TableRowProps {
+  columns: Columns;
   compact: boolean;
   record: NameRecord;
   onOpenDashboard: MouseEventHandler<HTMLButtonElement>;
@@ -78,6 +80,7 @@ function DesktopMarketCell({
 }
 
 export const TableRow = ({
+  columns,
   compact,
   record,
   onOpenDashboard,
@@ -140,35 +143,36 @@ export const TableRow = ({
         )}
       </td>
 
-      {!compact && (
-        <>
-          <td>
-            {isLoading ||
-            (isOwnerLoading && !record.previousOwnership && !record.owner) ? (
-              loadingCell
-            ) : (
-              <OwnerCell record={record} disableLink={isOwnerColumnReadOnly} />
-            )}
-          </td>
-
-          <DesktopMarketCell
-            rowRef={rowRef}
-            record={record}
-            isLoading={isLoading}
-          />
-
-          <td className="text-left">
-            {isLoading ? (
-              loadingCell
-            ) : (
-              <ActionCell record={record} onReminder={onReminder} />
-            )}
-          </td>
-
-          <td className="text-center">
-            <LookupsCell record={record} />
-          </td>
-        </>
+      {columns.owner && (
+        <td>
+          {isLoading ||
+          (isOwnerLoading && !record.previousOwnership && !record.owner) ? (
+            loadingCell
+          ) : (
+            <OwnerCell record={record} disableLink={isOwnerColumnReadOnly} />
+          )}
+        </td>
+      )}
+      {columns.market && (
+        <DesktopMarketCell
+          rowRef={rowRef}
+          record={record}
+          isLoading={isLoading}
+        />
+      )}
+      {columns.action && (
+        <td className="text-left">
+          {isLoading ? (
+            loadingCell
+          ) : (
+            <ActionCell record={record} onReminder={onReminder} />
+          )}
+        </td>
+      )}
+      {columns.info && (
+        <td className="text-center">
+          <LookupsCell record={record} />
+        </td>
       )}
 
       <td className="text-center">
