@@ -11,6 +11,8 @@ import {
   type CollectionTag,
 } from "../../../utils/collectionMatcher";
 
+const FULL_LABEL_MAX_LENGTH = 10;
+
 interface NameCellProps {
   record: NameRecord;
   compact?: boolean;
@@ -47,6 +49,7 @@ export const NameCell = ({
   const { t } = useTranslation();
   const isV2 = record.protocol === "v2";
   const fullName = `${record.label}.eth`;
+  const showFullName = record.length <= FULL_LABEL_MAX_LENGTH;
 
   return (
     <div
@@ -71,7 +74,9 @@ export const NameCell = ({
           onClick={onOpenDashboard}
           className={`group/name flex min-w-0 items-baseline gap-0.5 rounded text-left focus-visible:outline-link ${compact ? "py-3" : ""}`}
         >
-          <span className="max-w-[120px] truncate font-sans text-base font-medium tracking-tight text-text-main transition-colors group-hover/name:text-link-hover sm:max-w-[200px]">
+          <span
+            className={`font-sans text-base font-medium tracking-tight text-text-main transition-colors group-hover/name:text-link-hover ${showFullName ? "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" : "truncate"}`}
+          >
             {record.label}
           </span>
           <span className="shrink-0 font-sans text-sm font-normal text-gray-400">
