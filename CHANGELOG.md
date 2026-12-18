@@ -3,6 +3,16 @@
 所有重要的变更都会记录在此文件中。
 格式遵循 [Conventional Commits](https://www.conventionalcommits.org/)。
 
+## v3.6.4
+
+### <!-- 0 -->🚀 Features
+
+- prioritize full names and adapt columns to available space
+
+### <!-- 1 -->🐛 Bug Fixes
+
+- keep labels up to 10 characters on one line without ellipsis
+
 ## v3.6.3
 
 ### <!-- 0 -->🚀 Features
@@ -20,6 +30,10 @@
 ### <!-- 4 -->⚡ Performance
 
 - isolate search input updates from the name list
+
+### <!-- 7 -->⚙️ Miscellaneous Tasks
+
+- v3.6.3
 
 ## v3.6.2
 
