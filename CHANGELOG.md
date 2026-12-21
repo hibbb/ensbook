@@ -3,6 +3,12 @@
 所有重要的变更都会记录在此文件中。
 格式遵循 [Conventional Commits](https://www.conventionalcommits.org/)。
 
+## v3.6.5
+
+### <!-- 4 -->⚡ Performance
+
+- use variable Quicksand and WOFF2 assets to reduce font downloads
+
 ## v3.6.4
 
 ### <!-- 0 -->🚀 Features
@@ -12,6 +18,10 @@
 ### <!-- 1 -->🐛 Bug Fixes
 
 - keep labels up to 10 characters on one line without ellipsis
+
+### <!-- 7 -->⚙️ Miscellaneous Tasks
+
+- v3.6.4
 
 ## v3.6.3
 
