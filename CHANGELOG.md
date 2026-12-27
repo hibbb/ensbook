@@ -3,11 +3,21 @@
 所有重要的变更都会记录在此文件中。
 格式遵循 [Conventional Commits](https://www.conventionalcommits.org/)。
 
+## v3.6.6
+
+### <!-- 1 -->🐛 Bug Fixes
+
+- link by ENS name for all statuses except Available
+
 ## v3.6.5
 
 ### <!-- 4 -->⚡ Performance
 
 - use variable Quicksand and WOFF2 assets to reduce font downloads
+
+### <!-- 7 -->⚙️ Miscellaneous Tasks
+
+- v3.6.5
 
 ## v3.6.4
 
