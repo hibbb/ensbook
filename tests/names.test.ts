@@ -121,7 +121,10 @@ it.each(["Active", "Grace"] as const)(
       }),
     );
     vi.stubGlobal("fetch", fetch);
-    expect((await fetchMarketPrice(name, "offers"))?.amount).toBe(0.035);
+    expect(await fetchMarketPrice(name, "offers")).toMatchObject({
+      amount: 0.035,
+      url: "https://example.invalid/ens/gains.eth",
+    });
     expect(fetch.mock.calls).toHaveLength(1);
     expect(vi.mocked(globalThis.fetch)).toHaveBeenCalledWith(
       expect.stringContaining(

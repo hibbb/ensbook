@@ -142,7 +142,12 @@ it.each([
     expect(keys.includes("LinkETH")).toBe(limo);
     expect(keys.includes("Web3bio")).toBe(web3bio);
     expect(keys.includes("EtherScan")).toBe(nft);
-    expect(keys.includes("Opensea")).toBe(nft);
+    const openSea = getAvailableLookups(record).find(
+      (item) => item.key === "Opensea",
+    );
+    expect(openSea?.getLink(record)).toBe(
+      status === "Available" ? undefined : "https://opensea.io/ens/example.eth",
+    );
   },
 );
 

@@ -57,7 +57,7 @@ The table shows local names and ratings first, then prioritizes on-chain status.
 
 - **Owner** shows the holder, including the underlying holder of a wrapped V1 name. During grace, ENSBook shows the holder at expiry only when the evidence matches that registration. A primary name replaces an address only after reverse and forward resolution agree.
 - **Management and resolution** loads on demand for active names with a confirmed NFT and holder. Details can include the manager of an unwrapped V1 name, the resolver contract and the V2 subregistry. The resolved ETH address stays in address form. While ENSBook verifies previous configuration values, it marks them as cached and disables copying them.
-- **Related sites** explains the icons in the Info column. Links include the ENS App, ENS Explorer, Grails and a search for matching DNS registrations. Confirmed NFTs also link to Etherscan and OpenSea.
+- **Related sites** explains the icons in the Info column. Links include the ENS App, ENS Explorer, Grails and a search for matching DNS registrations. OpenSea links appear for every status except Available. Etherscan links require a confirmed NFT.
 
 ## Status, registration and renewal
 

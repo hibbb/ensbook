@@ -3,8 +3,9 @@
 import type { NameRecord } from "../types/ensNames";
 import * as ensUtils from "./ens";
 import type { TFunction } from "i18next";
-import { ETHERSCAN_BASE_URL, OPENSEA_WEB_BASE_URL } from "../config/env";
+import { ETHERSCAN_BASE_URL } from "../config/env";
 
+import { openSeaUrl } from "./openSeaUrl";
 import web3bioIcon from "../assets/lookups/web3bio-dark.svg";
 import etherscanIcon from "../assets/lookups/etherscan-dark.svg";
 import openseaIcon from "../assets/lookups/opensea-dark.svg";
@@ -70,13 +71,8 @@ export const LOOKUP_LINKS: LookupItem[] = [
     name: "OpenSea",
     getLabel: (r, t) => t("lookup.opensea", { label: r.label }),
     icon: openseaIcon,
-    shouldShow: (r) => !!ensUtils.currentAsset(r),
-    getLink: (r) => {
-      const asset = ensUtils.currentAsset(r);
-      return asset
-        ? `${OPENSEA_WEB_BASE_URL}/assets/ethereum/${asset.contract}/${asset.tokenId}`
-        : "";
-    },
+    shouldShow: (r) => !ensUtils.isAvailable(r.status),
+    getLink: (r) => openSeaUrl(r.label),
   },
   {
     key: "Grails",

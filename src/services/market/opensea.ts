@@ -1,11 +1,8 @@
 // src/services/market/opensea.ts
 
 import { formatUnits, isAddress, zeroAddress } from "viem";
-import {
-  OPENSEA_API_BASE_URL,
-  OPENSEA_API_KEY,
-  OPENSEA_WEB_BASE_URL,
-} from "../../config/env";
+import { OPENSEA_API_BASE_URL, OPENSEA_API_KEY } from "../../config/env";
+import { openSeaUrl } from "../../utils/openSeaUrl";
 import { currentAsset } from "../../utils/ens";
 import type { NameRecord } from "../../types/ensNames";
 import type { MarketQuote, MarketSale } from "../../types/marketData";
@@ -254,6 +251,7 @@ function offerScope(
 }
 
 async function fetchBestPrice(
+  label: string,
   asset: MarketAsset,
   side: MarketSide,
   signal?: AbortSignal,
@@ -302,7 +300,7 @@ async function fetchBestPrice(
     amount: Number(exactAmount),
     exactAmount,
     currency,
-    url: `${OPENSEA_WEB_BASE_URL}/assets/ethereum/${contract}/${tokenId}`,
+    url: openSeaUrl(label),
     maker,
     createdAt,
     expiresAt,
@@ -320,7 +318,7 @@ export async function fetchMarketPrice(
   const asset = currentAsset(record);
   if (!OPENSEA_API_KEY || !asset) return null;
   return openSeaRateLimiter.enqueue(
-    () => fetchBestPrice(asset, side, signal),
+    () => fetchBestPrice(record.label, asset, side, signal),
     signal,
     asset,
   );
