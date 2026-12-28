@@ -5,6 +5,7 @@ export interface MarketQuote {
   currency: string;
   url: string;
   exactAmount?: string;
+  needsRefresh?: boolean;
   maker?: Address;
   createdAt?: number;
   expiresAt?: number;

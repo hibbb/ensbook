@@ -20,7 +20,7 @@ export class MarketRequestError extends Error {
   }
 }
 
-const ALLOWED_CURRENCIES = ["ETH", "WETH", "USDC", "USDT", "DAI"];
+export const ALLOWED_CURRENCIES = ["ETH", "WETH", "USDC", "USDT", "DAI"];
 
 const getHeaders = () => {
   const headers: HeadersInit = {
@@ -157,7 +157,7 @@ function marketAssetKey(asset: MarketAsset) {
 async function requestOpenSea(
   path: string,
   signal?: AbortSignal,
-  emptyOn404 = false,
+  expectedEmptyMessage?: string,
 ) {
   try {
     signal?.throwIfAborted();
@@ -172,9 +172,21 @@ async function requestOpenSea(
         openSeaRateLimiter.backoff(res.headers.get("Retry-After")),
       );
     }
-    if (res.status === 404 && emptyOn404) {
-      openSeaRateLimiter.resetBackoff();
-      return null;
+    if (res.status === 404 && expectedEmptyMessage) {
+      // Missing NFTs also return NOT_FOUND. Only a matching order lookup can confirm absence.
+      const body = await res.json().catch(() => null);
+      signal?.throwIfAborted();
+      if (
+        Array.isArray(body?.codes) &&
+        body.codes.length === 1 &&
+        body.codes[0] === "NOT_FOUND" &&
+        Array.isArray(body.errors) &&
+        body.errors.length === 1 &&
+        body.errors[0] === expectedEmptyMessage
+      ) {
+        openSeaRateLimiter.resetBackoff();
+        return null;
+      }
     }
     if (!res.ok) throw new MarketRequestError(`OpenSea HTTP ${res.status}`);
     openSeaRateLimiter.resetBackoff();
@@ -260,7 +272,7 @@ async function fetchBestPrice(
   const data = await requestOpenSea(
     `${side}/collection/ens/nfts/${tokenId}/best?contract_address=${encodeURIComponent(contract)}`,
     signal,
-    true,
+    `No ${side} found for NFT ${tokenId} in collection ens`,
   );
   if (data === null) return null;
   if (
@@ -309,16 +321,25 @@ async function fetchBestPrice(
   };
 }
 
+// A borrowed RPC snapshot can supply a display key, but cannot authorize a lookup.
+export function marketAsset(record: NameRecord) {
+  return record.isPlaceholder ? null : currentAsset(record);
+}
+
 export async function fetchMarketPrice(
   record: NameRecord,
   side: MarketSide,
   signal?: AbortSignal,
+  onDispatch?: () => void,
 ): Promise<MarketQuote | null> {
   signal?.throwIfAborted();
-  const asset = currentAsset(record);
+  const asset = marketAsset(record);
   if (!OPENSEA_API_KEY || !asset) return null;
   return openSeaRateLimiter.enqueue(
-    () => fetchBestPrice(record.label, asset, side, signal),
+    () => {
+      onDispatch?.();
+      return fetchBestPrice(record.label, asset, side, signal);
+    },
     signal,
     asset,
   );

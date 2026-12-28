@@ -91,6 +91,8 @@ ENSBook requests market data only for **Active or Grace** names with a confirmed
 
 The table shows the lowest listing and best offer. The dashboard adds currencies, seller and bidder addresses, time left, offer scope (item, trait or collection) and up to three recent sales with transaction links. Sales follow the current NFT. After migration or re-registration, sales of a different NFT stay separate.
 
+The browser caches listings and offers separately in IndexedDB. Prices stay fresh for 2 hours and confirmed empty results for 4 hours. During a refresh or after a failure, a cached price may remain visible for up to 12 hours from the last successful check. Expired orders are never shown.
+
 Grace-period orders are for reference. Renew first and check the order again on OpenSea before trading. A failed market request can leave prices missing or out of date, even when orders exist. On-chain status loads independently.
 
 ## Local data and backups

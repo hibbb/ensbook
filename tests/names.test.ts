@@ -1,3 +1,4 @@
+import { emptyMarketResponse } from "./marketResponses";
 import { expect, it, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
 import { zeroAddress } from "viem";
@@ -564,16 +565,17 @@ it("keeps a valid bid visible when the listing is rate limited", async () => {
 it("distinguishes confirmed empty markets from unavailable ones", async () => {
   vi.resetModules();
   const { fetchMarketPrice } = await import("../src/services/market/opensea");
+  const name = record("alpha", { v1WrapperState: "unwrapped" });
+  const id = currentAsset(name)!.tokenId;
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response("", { status: 404 })),
+    vi
+      .fn()
+      .mockResolvedValueOnce(emptyMarketResponse("listings", id))
+      .mockResolvedValueOnce(new Response("", { status: 404 })),
   );
-  expect(
-    await fetchMarketPrice(
-      record("alpha", { v1WrapperState: "unwrapped" }),
-      "listings",
-    ),
-  ).toBeNull();
+  expect(await fetchMarketPrice(name, "listings")).toBeNull();
+  await expect(fetchMarketPrice(name, "listings")).rejects.toThrow("404");
 });
 
 it("uses the grace deadline for calendar exports and keeps ICS alarm offsets", () => {

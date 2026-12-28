@@ -66,6 +66,11 @@ export function MarketSection({
                         ? t(`market.no_${side}`)
                         : t("common.unknown"))
                   )}
+                  {quote?.needsRefresh && !failed && (
+                    <span className="block text-xs text-amber-800">
+                      {t("dashboard.cached_value")}
+                    </span>
+                  )}
                   {failed && (
                     <span className="block text-xs text-amber-800">
                       {t(

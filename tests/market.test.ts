@@ -1,3 +1,4 @@
+import { emptyMarketResponse } from "./marketResponses";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   QueryClient,
@@ -7,6 +8,8 @@ import {
 import { RateLimiter } from "../src/services/market/opensea";
 import { createNameRecord } from "../src/utils/nameRecords";
 import { MAINNET_CONTRACTS } from "../src/config/contracts";
+
+const HOUR = 3_600_000;
 
 vi.mock("../src/config/env", () => ({
   OPENSEA_API_KEY: "test",
@@ -71,7 +74,7 @@ it("does not reuse a V2 quote after token regeneration", async () => {
         price: { currency: "ETH", decimals: 18, value: "1000000000000000000" },
       }),
     )
-    .mockResolvedValueOnce(new Response("", { status: 404 }));
+    .mockResolvedValueOnce(emptyMarketResponse("offers", "124"));
   vi.stubGlobal("fetch", fetch);
   const cache = new QueryClient();
   const old = marketQueryOptions(name, "offers", true);
@@ -226,7 +229,12 @@ it("retains a previous quote on refresh failure and removes it after a confirmed
       }),
     )
     .mockResolvedValueOnce(new Response("", { status: 503 }))
-    .mockResolvedValueOnce(new Response("", { status: 404 }));
+    .mockResolvedValueOnce(
+      emptyMarketResponse(
+        "offers",
+        BigInt(createNameRecord("alpha").labelhash).toString(),
+      ),
+    );
   vi.stubGlobal("fetch", fetch);
   const name = {
     ...createNameRecord("alpha", "rpc"),
@@ -237,7 +245,9 @@ it("retains a previous quote on refresh failure and removes it after a confirmed
   const option = marketQueryOptions(name, "offers", true);
   const cache = new QueryClient();
   const price = await cache.fetchQuery(option);
-  await vi.advanceTimersByTimeAsync(300_001);
+  vi.setSystemTime(Date.now() + 2 * HOUR - 1);
+  expect(await cache.fetchQuery(option)).toEqual(price);
+  await vi.advanceTimersByTimeAsync(1);
   await expect(cache.fetchQuery(option)).rejects.toThrow("503");
   expect(cache.getQueryData(option.queryKey)).toEqual(price);
   expect(cache.getQueryState(option.queryKey)?.status).toBe("error");
@@ -291,7 +301,12 @@ it("applies an HTTP 429 cooldown to all subsequent market requests", async () =>
     .mockResolvedValueOnce(
       new Response("", { status: 429, headers: { "Retry-After": "90" } }),
     )
-    .mockResolvedValue(new Response("", { status: 404 }));
+    .mockResolvedValue(
+      emptyMarketResponse(
+        "offers",
+        BigInt(createNameRecord("alpha").labelhash).toString(),
+      ),
+    );
   vi.stubGlobal("fetch", fetch);
   const name = {
     ...createNameRecord("alpha", "rpc"),
@@ -502,4 +517,87 @@ it("limits history to verified sales of the current NFT and distinguishes an emp
   );
   expect(await read()).toEqual({ sales: [], partial: false });
   await expect(read()).rejects.toThrow("404");
+});
+
+it("caps quote freshness at order expiry and keeps confirmed empty responses for four hours", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(2_000_000_000_000);
+  const { marketQueryOptions } = await import("../src/hooks/useMarketData");
+  const client = new QueryClient();
+  const options = marketQueryOptions(
+    createNameRecord("test"),
+    "listings",
+    true,
+  );
+  const queryFn = vi.fn(async () => null);
+  client.setQueryData(options.queryKey, {
+    amount: 1,
+    currency: "ETH",
+    url: "https://example.invalid",
+    expiresAt: 2_000_000_020,
+  });
+  const read = () => client.fetchQuery({ ...options, queryFn });
+  await vi.advanceTimersByTimeAsync(19999);
+  await read();
+  expect(queryFn).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  await read();
+  vi.setSystemTime(Date.now() + 4 * HOUR - 1);
+  await read();
+  expect(queryFn).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(1);
+  await read();
+  expect(queryFn).toHaveBeenCalledTimes(2);
+  client.clear();
+});
+
+it.each([
+  "",
+  "<html>Not found</html>",
+  { codes: ["PATH_NOT_FOUND"], errors: ["Path does not exist"] },
+  {
+    codes: ["NOT_FOUND"],
+    errors: ["NFT with identifier 123 not found in collection ens"],
+  },
+  {
+    codes: ["NOT_FOUND"],
+    errors: ["No listings found for NFT 123 in collection ens"],
+  },
+  {
+    codes: ["NOT_FOUND"],
+    errors: ["No offers found for NFT 1234 in collection ens"],
+  },
+  {
+    codes: ["NOT_FOUND"],
+    errors: ["No offers found for NFT 123 in collection ens2"],
+  },
+  {
+    codes: ["PATH_NOT_FOUND"],
+    errors: ["No offers found for NFT 123 in collection ens"],
+  },
+  { errors: ["No offers found for NFT 123 in collection ens"] },
+  {
+    codes: ["NOT_FOUND"],
+    errors: ["No offers found for NFT 123 in collection ens", "another error"],
+  },
+])("rejects ambiguous best-offer 404 responses (%#)", async (body) => {
+  vi.resetModules();
+  const { fetchMarketPrice } = await import("../src/services/market/opensea");
+  const record = {
+    ...createNameRecord("alpha", "rpc"),
+    status: "Active",
+    protocol: "v2",
+    v2State: "registered",
+    tokenId: "123",
+  } as const;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(typeof body === "string" ? body : JSON.stringify(body), {
+          status: 404,
+        }),
+    ),
+  );
+  await expect(fetchMarketPrice(record, "offers")).rejects.toThrow("404");
 });

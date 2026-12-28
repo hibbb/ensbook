@@ -75,6 +75,7 @@ export const MarketCell = ({
           <span className="text-gray-400 font-qs-medium flex items-center gap-1.5">
             <FontAwesomeIcon icon={faTag} size="xs" />
             {t("market.listed")}
+            {data.listing.needsRefresh && t("dashboard.cached_value")}
           </span>
           <div className="flex flex-col items-end">
             <span className="text-white">
@@ -100,9 +101,7 @@ export const MarketCell = ({
       )}
 
       {data.listing && data.listingUnavailable && (
-        <div className="text-xs text-gray-500">
-          {t("market.listing_unavailable")}
-        </div>
+        <div className="text-xs text-gray-500">{t("dashboard.outdated")}</div>
       )}
 
       {/* Offer Detail */}
@@ -110,7 +109,7 @@ export const MarketCell = ({
         <div className="flex justify-between items-center text-xs border-t border-white/10 pt-2">
           <span className="text-gray-400 font-qs-medium flex items-center gap-1.5">
             <span className="text-[10px] bg-purple-600/20 text-purple-300 px-1.5 py-0.5 rounded-lg border border-purple-500/30">
-              Bid
+              Bid {data.offer.needsRefresh && t("dashboard.cached_value")}
             </span>
           </span>
           <div className="flex flex-col items-end">
@@ -128,7 +127,13 @@ export const MarketCell = ({
 
       {(data.offerUnavailable || data.offerLoading) && (
         <div className="text-xs text-gray-500">
-          {t(data.offerLoading ? "common.loading" : "market.offer_unavailable")}
+          {t(
+            data.offerLoading
+              ? "common.loading"
+              : data.offer
+                ? "dashboard.outdated"
+                : "market.offer_unavailable",
+          )}
         </div>
       )}
 
