@@ -107,7 +107,7 @@ ENSBook 在同一主网区块读取名称的当前状态、到期时间和所有
 
 ## 本地开发
 
-使用 Node.js 22+ 和 pnpm。运行 `pnpm install --frozen-lockfile`，在 `.env.local` 中配置所需变量，然后运行 `pnpm dev`。
+使用 pnpm 10。项目根目录的 `.npmrc` 为 pnpm 命令和脚本指定 Node.js 24，首次运行时可能需要下载。运行 `pnpm install --frozen-lockfile`，在 `.env.local` 中配置所需变量，然后运行 `pnpm dev`。
 
 | 变量                    | 用途                                                                 |
 | ----------------------- | -------------------------------------------------------------------- |

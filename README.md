@@ -107,7 +107,7 @@ Your watchlist, ratings, memos, saved rules and view preferences live in `localS
 
 ## Development
 
-Use Node.js 22+ and pnpm. Run `pnpm install --frozen-lockfile`, configure the variables you need in `.env.local`, then run `pnpm dev`.
+Use pnpm 10. The project’s `.npmrc` selects Node.js 24 for pnpm commands and scripts. The first run may download Node.js. Run `pnpm install --frozen-lockfile`, configure the variables you need in `.env.local`, then run `pnpm dev`.
 
 | Variable                | Purpose                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------ |
