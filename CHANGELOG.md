@@ -3,11 +3,29 @@
 所有重要的变更都会记录在此文件中。
 格式遵循 [Conventional Commits](https://www.conventionalcommits.org/)。
 
+## v3.6.7
+
+### <!-- 0 -->🚀 Features
+
+- persist OpenSea quotes in IndexedDB and extend cache lifetimes
+
+### <!-- 1 -->🐛 Bug Fixes
+
+- restore sticky table headers, home layout and typography
+
+### <!-- 5 -->🎨 Styling
+
+- refine responsive layouts and clean up the env template
+
 ## v3.6.6
 
 ### <!-- 1 -->🐛 Bug Fixes
 
 - link by ENS name for all statuses except Available
+
+### <!-- 7 -->⚙️ Miscellaneous Tasks
+
+- v3.6.6
 
 ## v3.6.5
 

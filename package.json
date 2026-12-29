@@ -1,7 +1,7 @@
 {
   "name": "ensbook",
   "displayName": "ENSBook",
-  "version": "3.6.6",
+  "version": "3.6.7",
   "description": "Your private, efficient, and intelligent ENS portfolio manager. Local-first architecture.",
   "type": "module",
   "private": true,
