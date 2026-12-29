@@ -129,6 +129,43 @@ const NameTableComponent = (props: NameTableProps) => {
       props.compact,
       props.showCollectionTags,
     );
+  // Horizontal overflow makes this wrapper the sticky containing scrollport.
+  // Use native page stickiness whenever the table fits.
+  useLayoutEffect(() => {
+    const root = viewport.current;
+    const table = root?.querySelector("table");
+    const header = table?.tHead;
+    if (!root || !table || !header) return;
+
+    const pin = () => {
+      header.style.top = Math.max(0, -root.getBoundingClientRect().top) + "px";
+    };
+    const measure = () => {
+      const overflow = table.offsetWidth > root.clientWidth;
+      root.style.overflowX = overflow ? "auto" : "visible";
+      if (overflow) {
+        pin();
+        window.addEventListener("scroll", pin, { passive: true });
+      } else {
+        window.removeEventListener("scroll", pin);
+        header.style.top = "";
+      }
+    };
+    measure();
+    const observer =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(measure);
+    observer?.observe(root);
+    observer?.observe(table);
+    if (!observer) window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", pin);
+    };
+  }, [viewport]);
+
   const { ownerCounts, ownerStats } = useOwnerStats({
     baseRecords: props.baseRecords,
     passOthers: props.passOthers,

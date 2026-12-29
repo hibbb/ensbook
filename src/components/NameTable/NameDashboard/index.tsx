@@ -123,7 +123,7 @@ export function DashboardContent({
       ? t("dashboard.stale")
       : "";
   return (
-    <div className="px-4 pt-2 pb-4 text-sm leading-5 sm:px-6 sm:pb-5 [&_h3]:flex [&_h3]:min-h-7 [&_h3]:items-center [&_h3]:font-bold [&_h3]:text-[15px] [&_h3]:tracking-tight">
+    <div className="px-4 pt-2 pb-4 text-sm leading-5 sm:px-6 sm:pb-5 [&_h3]:flex [&_h3]:min-h-7 [&_h3]:items-center [&_h3]:font-bold">
       <p
         role="status"
         className="mb-1 min-h-8 empty:!min-h-2 text-xs leading-4 text-amber-800 sm:min-h-4"
@@ -245,7 +245,7 @@ export function NameDashboard({
               onLevelChange={onLevelChange}
               inDashboard
             />
-            <h2 className="min-w-0 text-[22px] font-bold [overflow-wrap:anywhere]">
+            <h2 className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">
               {record.label}
               <span className="font-normal text-gray-400">.eth</span>
             </h2>

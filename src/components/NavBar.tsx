@@ -22,18 +22,18 @@ export const NavBar = () => {
     const isActive = location.pathname === path;
     return `flex items-center gap-2 text-sm font-sans font-semibold transition-all py-1 border-b-2 ${
       isActive
-        ? "text-link border-link px-3.5 py-1.5"
+        ? "text-link border-link"
         : "text-text-main border-transparent hover:text-link hover:border-link/30"
     }`;
   };
 
   return (
     <>
-      <nav className="relative z-50 flex justify-between items-center mb-3.5 pb-2.5 md:mb-5 md:pb-4 border-b border-table-border">
+      <nav className="relative z-50 flex justify-between items-center mb-5 pb-6 border-b border-table-border">
         <div className="flex items-center gap-8">
           <Link
             to="/"
-            className="text-[26px] md:text-3xl font-sans font-regular tracking-tight transition-colors text-link hover:text-link-hover"
+            className="text-3xl font-sans font-regular transition-colors text-link hover:text-link-hover"
           >
             <span className="text-text-main">ENS</span>Book
           </Link>

@@ -117,7 +117,7 @@ export const Home = () => {
     handleBatchDelete([record.label]);
 
   return (
-    <div className="max-w-7xl mx-auto relative min-h-[85vh] flex flex-col">
+    <div className="max-w-7xl mx-auto lg:px-4 relative min-h-[85vh] flex flex-col">
       <HomeSearchSection
         hasContent={hasContent}
         onAddNames={handleAddNames}

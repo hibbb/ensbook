@@ -75,7 +75,7 @@ export const TableHeader = ({
   const { t } = useTranslation();
 
   return (
-    <thead className="sticky top-0 z-20 bg-table-header backdrop-blur-sm transition-all duration-300">
+    <thead className="sticky top-0 z-20 bg-table-header backdrop-blur-sm transition-colors duration-300">
       <tr className="text-left">
         <th className="text-center rounded-tl-xl">
           <IndexHeader

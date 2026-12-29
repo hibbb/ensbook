@@ -42,7 +42,9 @@ export const HomeSearchSection = ({
   return (
     <div
       className={`flex flex-col items-center transition-all duration-700 ease-in-out ${
-        hasContent ? "mb-3 md:mb-4" : "flex-1 justify-center -mt-60"
+        hasContent
+          ? "py-4 mb-6" // 移除了 sticky 相关样式
+          : "flex-1 justify-center -mt-60"
       }`}
     >
       {!hasContent && (
@@ -55,21 +57,21 @@ export const HomeSearchSection = ({
 
       <div
         className={`relative w-full transition-all duration-500 ${
-          hasContent ? "max-w-none" : "max-w-2xl"
+          hasContent ? "max-w-3xl" : "max-w-2xl"
         }`}
       >
         <div className="relative group">
           <Tooltip content={t("search.help_tooltip")}>
             <button
               onClick={onOpenHelp}
-              className="absolute left-2 top-1/2 -translate-y-1/2 h-10 w-10 flex items-center justify-center rounded-[10px] bg-gray-100 text-gray-400 hover:bg-yellow-100 hover:text-yellow-400 transition-all active:scale-95 z-10"
+              className="absolute left-2 top-2 h-10 w-10 flex items-center justify-center rounded-full bg-gray-100 text-gray-400 hover:bg-yellow-100 hover:text-yellow-400 transition-all active:scale-95 z-10"
             >
               <FontAwesomeIcon icon={faLightbulb} size="sm" />
             </button>
           </Tooltip>
           <input
             type="text"
-            className="w-full h-12 md:h-[52px] px-14 rounded-[14px] border border-gray-200 bg-white shadow-sm text-base placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link transition-all"
+            className="w-full h-14 pl-14 pr-14 rounded-full border border-gray-200 bg-white shadow-sm text-lg placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-link/20 focus:border-link transition-all"
             placeholder={
               hasContent
                 ? t("search.placeholder_content")
@@ -83,7 +85,7 @@ export const HomeSearchSection = ({
           <button
             onClick={handleSubmit}
             disabled={!canSubmit}
-            className="absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 flex items-center justify-center rounded-[10px] bg-link text-white hover:bg-link-hover disabled:bg-gray-200 disabled:cursor-not-allowed transition-all active:scale-95"
+            className="absolute right-2 top-2 h-10 w-10 flex items-center justify-center rounded-full bg-link text-white hover:bg-link-hover disabled:bg-gray-200 disabled:cursor-not-allowed transition-all active:scale-95"
           >
             {isResolving ? (
               <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
