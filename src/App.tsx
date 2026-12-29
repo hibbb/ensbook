@@ -25,7 +25,7 @@ export default function App() {
         data-modal-background
         className="min-h-screen bg-background text-text-main selection:bg-link/20"
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="max-w-7xl mx-auto px-3 py-3 md:px-6 md:pt-4 lg:px-8">
           <NavBar />
 
           <main className="animate-in fade-in duration-500">

@@ -37,7 +37,7 @@ export function ActionCell({
         zIndex={inDashboard ? 10001 : undefined}
       >
         <a
-          className="inline-flex items-center gap-1.5 text-sm text-link"
+          className={`inline-flex items-center gap-1.5 text-sm text-link ${inDashboard ? "rounded-lg px-2.5 py-1.5" : ""}`}
           href={actionUrl}
           target="_blank"
           rel="noopener noreferrer"

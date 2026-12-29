@@ -55,14 +55,14 @@ function Resources({ record }: { record: NameRecord }) {
   return (
     <section className="space-y-2">
       <h3>{t("dashboard.resources")}</h3>
-      <div className="flex flex-col gap-1 [overflow-wrap:anywhere]">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(144px,1fr))] gap-2 [overflow-wrap:anywhere] md:flex md:flex-col md:gap-1">
         {getAvailableLookups(record).map((item) => (
           <a
             key={item.key}
             href={item.getLink(record)}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex min-h-11 items-center gap-2 rounded-md text-text-main hover:text-link-hover hover:underline"
+            className="flex min-h-11 items-center gap-3 rounded-md text-text-main hover:text-link-hover hover:underline"
           >
             <img
               src={item.icon}
@@ -123,14 +123,14 @@ export function DashboardContent({
       ? t("dashboard.stale")
       : "";
   return (
-    <div className="px-4 pt-2 pb-4 text-sm leading-5 sm:px-6 sm:pb-5 [&_h3]:flex [&_h3]:min-h-7 [&_h3]:items-center [&_h3]:font-bold">
+    <div className="px-4 pt-2 pb-4 text-sm leading-5 sm:px-6 sm:pb-5 [&_h3]:flex [&_h3]:min-h-7 [&_h3]:items-center [&_h3]:font-bold [&_h3]:text-[15px] [&_h3]:tracking-tight">
       <p
         role="status"
-        className="mb-1 min-h-8 text-xs leading-4 text-amber-800 sm:min-h-4"
+        className="mb-1 min-h-8 empty:!min-h-2 text-xs leading-4 text-amber-800 sm:min-h-4"
       >
         {cacheMessage}
       </p>
-      <div className="grid divide-y divide-table-border lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,0.85fr)] lg:divide-x lg:divide-y-0 [&>div>section+section]:border-t [&>div>section+section]:border-table-border [&>div>section+section]:pt-4">
+      <div className="grid divide-y divide-table-border lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,0.85fr)] lg:divide-x lg:divide-y-0 [&>div>section+section]:border-t [&>div>section+section]:border-table-border [&>div>section+section]:pt-3">
         <div className="min-w-0 space-y-4 pb-4 lg:pb-0 lg:pr-5">
           <section>
             <MemoEditor label={record.label} memo={record.memo || ""} inline />
@@ -147,7 +147,7 @@ export function DashboardContent({
           {(hasAction || onDelete || onAddToHome) && (
             <section className="space-y-2">
               <h3>{t("table.header.action")}</h3>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex flex-wrap items-center gap-3 [&>button]:ml-auto [&_button]:min-h-8">
                 {hasAction && (
                   <ActionCell
                     record={record}
@@ -245,7 +245,7 @@ export function NameDashboard({
               onLevelChange={onLevelChange}
               inDashboard
             />
-            <h2 className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">
+            <h2 className="min-w-0 text-[22px] font-bold [overflow-wrap:anywhere]">
               {record.label}
               <span className="font-normal text-gray-400">.eth</span>
             </h2>

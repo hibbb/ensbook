@@ -176,7 +176,7 @@ const NameTableComponent = (props: NameTableProps) => {
       <div ref={viewport} className="overflow-x-auto rounded-t-xl">
         <table
           style={{ minWidth: `${minWidth}rem` }}
-          className={`w-full table-fixed border-separate border-spacing-x-0 border-spacing-y-0.5 bg-background [&_td]:p-0 [&_th]:p-0 [&_td>div]:py-2 ${compact ? "[&_td>div]:px-1 [&_th>div]:px-1 [&_th>div]:py-2" : "[&_td>div]:px-2 [&_th>div]:px-2 [&_th>div]:py-3"} ${bottomRoundedClass}`}
+          className={`w-full table-fixed border-separate border-spacing-x-0 border-spacing-y-px bg-background [&_td]:p-0 [&_th]:p-0 [&_td>div]:py-2 ${compact ? "[&_td>div]:px-1 [&_th>div]:px-1 [&_th>div]:py-2" : "[&_td>div]:px-2 [&_th>div]:px-2 [&_th>div]:py-3"} ${bottomRoundedClass}`}
         >
           <colgroup>
             <col style={{ width: `${control}rem` }} />

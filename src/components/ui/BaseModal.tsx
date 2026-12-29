@@ -201,7 +201,9 @@ export const BaseModal = ({
       >
         {/* 头部 */}
         {(title || showCloseButton) && (
-          <div className="flex items-center justify-between px-6 py-5 border-b border-gray-100 shrink-0 bg-white z-10">
+          <div
+            className={`flex items-center justify-between border-b border-gray-100 shrink-0 z-10 ${fullScreenOnMobile ? "bg-gray-50 px-4 py-2.5 md:px-6 md:py-4" : "bg-white px-6 py-5"}`}
+          >
             <div
               id={titleId}
               ref={titleRef}
